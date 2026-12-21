@@ -58,7 +58,7 @@ A 3D browser typing-shooter. You control a low-poly robot by typing: floor words
 - **Spacious:** about 10% of cells are blocked.
 - **Single player is endless.** The sim holds a 3×3-block window that moves with the bot. Coordinates stay global; only the window changes.
 - **Co-op is bounded.** It is a fixed 2×2-block square (64×64 cells) of the same city, closed off by barriers just outside its edge. The city carries on past them as scenery, without portals or word markers.
-- Floor words sit on about one cell in every 4×4. A player has words on the slots within 14 cells, and keeps a word until it is 17 cells behind. In the endless city at least 4 words are within an 8-cell walk of any floor cell, in different directions; near the edge of the co-op map there can be as few as 2.
+- Floor words sit on about one cell in every 4×4. A player has words on the slots within 14 cells, and keeps a word until it is 17 cells behind. In the endless city at least 4 words are within an 8-cell walk of any floor cell, in different directions; near the edge of the co-op map there can be as few as 1.
 - Enemies come out of one of the 3 nearest portals that are 9 to 30 cells away. An enemy more than 31 cells from every player goes back into the wave and comes out of a nearer portal.
 
 ## Camera

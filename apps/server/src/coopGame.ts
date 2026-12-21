@@ -1,0 +1,95 @@
+import type { ServerMessages } from "@bot-typer/protocol";
+import {
+	addPlayer,
+	createWorld,
+	drainEvents,
+	type GameEvent,
+	type RejectReason,
+	removePlayer,
+	snapshot,
+	step,
+	submitWord,
+	type WordSubmission,
+	type World,
+} from "@bot-typer/sim";
+
+interface Member {
+	readonly name: string;
+	/** The floor words this player was last sent. */
+	floorVersion: number;
+}
+
+/** One room's game across its runs, with no knowledge of the network. */
+export class CoopGame {
+	private readonly members = new Map<string, Member>();
+	private run = 0;
+	private seed = 0;
+	private world: World;
+
+	constructor(private readonly nextSeed: () => number) {
+		this.world = this.beginRun();
+	}
+
+	get isOver() {
+		return this.world.phase === "over";
+	}
+
+	/** Returns whether the newcomer brought a finished game back to life. */
+	join(id: string, name: string): boolean {
+		this.members.set(id, { name, floorVersion: 0 });
+		if (this.restart()) return true;
+		addPlayer(this.world, id, name);
+		return false;
+	}
+
+	leave(id: string) {
+		this.members.delete(id);
+		removePlayer(this.world, id);
+	}
+
+	/** Begins a new run with everyone still here; does nothing while one is being played. */
+	restart(): boolean {
+		if (!this.isOver) return false;
+		this.world = this.beginRun();
+		return true;
+	}
+
+	step(dt: number) {
+		step(this.world, dt);
+	}
+
+	submit(id: string, submission: WordSubmission): RejectReason | null {
+		const result = submitWord(this.world, id, submission);
+		return result.ok ? null : result.reason;
+	}
+
+	startFor(id: string): ServerMessages["start"] {
+		const view = snapshot(this.world, id);
+		this.rememberFloor(id, view.floor.version);
+		return { run: this.run, seed: this.seed, snapshot: view };
+	}
+
+	viewFor(id: string): ServerMessages["update"]["snapshot"] {
+		const view = snapshot(this.world, id);
+		const isKnown = this.members.get(id)?.floorVersion === view.floor.version;
+		this.rememberFloor(id, view.floor.version);
+		return isKnown ? { ...view, floor: null } : view;
+	}
+
+	takeEvents(): GameEvent[] {
+		return drainEvents(this.world);
+	}
+
+	private rememberFloor(id: string, version: number) {
+		const member = this.members.get(id);
+		if (member) member.floorVersion = version;
+	}
+
+	private beginRun(): World {
+		this.run++;
+		this.seed = this.nextSeed();
+		const world = createWorld({ seed: this.seed, mode: "coop" });
+		for (const [id, { name }] of this.members) addPlayer(world, id, name);
+		return world;
+	}
+}

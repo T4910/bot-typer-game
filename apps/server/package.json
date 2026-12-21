@@ -1,0 +1,24 @@
+{
+	"name": "@bot-typer/server",
+	"private": true,
+	"type": "module",
+	"scripts": {
+		"dev": "tsx watch src/main.ts",
+		"start": "tsx src/main.ts",
+		"test": "vitest run",
+		"typecheck": "tsc --noEmit"
+	},
+	"dependencies": {
+		"@bot-typer/protocol": "workspace:*",
+		"@bot-typer/sim": "workspace:*",
+		"@colyseus/core": "^0.18.30",
+		"@colyseus/ws-transport": "^0.18.5",
+		"tsx": "^4.23.16"
+	},
+	"devDependencies": {
+		"@colyseus/sdk": "^0.18.10",
+		"@types/node": "^24.19.4",
+		"typescript": "^7.0.2",
+		"vitest": "^5.1.2"
+	}
+}

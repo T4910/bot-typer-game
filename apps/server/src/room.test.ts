@@ -1,0 +1,128 @@
+import {
+	COOP_ROOM,
+	type JoinOptions,
+	parseRoomCode,
+	type ServerMessages,
+} from "@bot-typer/protocol";
+import { matchMaker } from "@colyseus/core";
+import { Client, type Room } from "@colyseus/sdk";
+import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
+import { createServer } from "./server";
+
+const PORT = 25_670;
+const server = createServer();
+const client = new Client(`http://localhost:${PORT}`);
+
+type Update = ServerMessages["update"];
+
+interface Guest {
+	readonly room: Room;
+	readonly starts: ServerMessages["start"][];
+	readonly updates: Update[];
+	readonly rejected: ServerMessages["rejected"][];
+}
+
+let guests: Guest[] = [];
+
+async function enter(joining: Promise<Room>): Promise<Guest> {
+	const room = await joining;
+	const guest: Guest = { room, starts: [], updates: [], rejected: [] };
+	guests.push(guest);
+	room.onMessage("start", (m: ServerMessages["start"]) => guest.starts.push(m));
+	room.onMessage("update", (m: Update) => guest.updates.push(m));
+	room.onMessage("rejected", (m: ServerMessages["rejected"]) =>
+		guest.rejected.push(m),
+	);
+	room.reconnection.minUptime = 0;
+	room.onReconnect(() => room.send("ready"));
+	room.send("ready");
+	await expect.poll(() => guest.starts.length).toBe(1);
+	return guest;
+}
+
+const create = (options: JoinOptions) =>
+	enter(client.create(COOP_ROOM, options));
+
+beforeAll(() => server.listen(PORT));
+afterEach(async () => {
+	await Promise.all(guests.map(({ room }) => room.leave()));
+	guests = [];
+});
+afterAll(() => server.gracefullyShutdown(false));
+
+describe("the co-op room", () => {
+	it("is joined by its code, and both players see each other", async () => {
+		const host = await create({ name: "Ada", private: true });
+		expect(parseRoomCode(host.room.roomId)).toBe(host.room.roomId);
+		const guest = await enter(
+			client.joinById(host.room.roomId, { name: " Bo " }),
+		);
+		expect(guest.starts[0]?.seed).toBe(host.starts[0]?.seed);
+		await expect
+			.poll(() => host.updates.at(-1)?.snapshot.players.map((p) => p.name))
+			.toEqual(["Ada", "Bo"]);
+	});
+
+	it("keeps private rooms out of quick play", async () => {
+		const host = await create({ name: "Ada", private: true });
+		const quick = () => enter(client.joinOrCreate(COOP_ROOM, { name: "Q" }));
+		const first = await quick();
+		const second = await quick();
+		expect(first.room.roomId).not.toBe(host.room.roomId);
+		expect(second.room.roomId).toBe(first.room.roomId);
+	});
+
+	it("moves a player who types a floor word, and turns down a bad one", async () => {
+		const { room, starts, updates, rejected } = await create({ name: "Ada" });
+		const [word] = starts[0]?.snapshot.floor.words ?? [];
+		if (!word) throw new Error("no floor words");
+		room.send("word", { seq: 1, wordId: word.id, text: word.text });
+		await expect
+			.poll(() => updates.flatMap((u) => u.events).map((e) => e.type))
+			.toContain("playerMoved");
+		room.send("word", { seq: 2, wordId: "nope", text: "nope" });
+		room.send("word", "rubbish");
+		await expect
+			.poll(() => rejected)
+			.toEqual([{ wordId: "nope", reason: "unknown-word" }]);
+	});
+
+	it("waits for a lone player who drops, then sends them everything again", async () => {
+		const guest = await create({ name: "Ada" });
+		await expect.poll(() => guest.updates.length).toBeGreaterThan(3);
+		guest.room.connection.close();
+		await expect.poll(() => guest.starts.length, { timeout: 5000 }).toBe(2);
+		const [before, after] = guest.starts;
+		expect(after?.run).toBe(before?.run);
+		expect(after?.snapshot.floor.words.length).toBeGreaterThan(0);
+		expect(after?.snapshot.players.map((p) => p.name)).toEqual(["Ada"]);
+		const seen = guest.updates.at(-1)?.snapshot.time ?? 0;
+		expect((after?.snapshot.time ?? 0) - seen).toBeLessThan(0.5);
+	});
+
+	it("survives a client that disappears halfway through joining", async () => {
+		const { roomId, processId, sessionId } = await matchMaker.create(
+			COOP_ROOM,
+			{
+				name: "Ada",
+			},
+		);
+		const socket = new WebSocket(
+			`ws://localhost:${PORT}/${processId}/${roomId}?sessionId=${sessionId}`,
+		);
+		await new Promise((resolve) => {
+			socket.onmessage = resolve;
+		});
+		socket.close();
+		const open = () => matchMaker.query({ name: COOP_ROOM });
+		await expect.poll(open, { timeout: 5000 }).toEqual([]);
+		await create({ name: "Bo" });
+	});
+
+	it("takes no more than four players", async () => {
+		const host = await create({ name: "1", private: true });
+		const join = () => client.joinById(host.room.roomId, { name: "x" });
+		for (let i = 0; i < 3; i++) await enter(join());
+		await expect(join()).rejects.toThrow();
+	});
+});

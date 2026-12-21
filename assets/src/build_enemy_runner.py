@@ -1,7 +1,7 @@
 """Runner enemy: a tiny hopping ball that is mostly mouth, on two big grasshopper legs.
 
 Run: blender -b --python assets/src/build_enemy_runner.py
-Out: apps/client/public/models/review/enemy_runner.glb
+Out: apps/client/public/models/enemy_runner.glb
 
 Clips: idle, walk, attack, hit, death. `attack` bites at t = 0.133 s. Faces +Z in three.
 """
@@ -106,5 +106,5 @@ B.clip(arm, "death", 14, B.keys(
 ))
 
 B.check_floor(arm)
-B.export_glb(os.path.join(B.MODELS_OUT, "review", "enemy_runner.glb"))
+B.export_glb(os.path.join(B.MODELS_OUT, "enemy_runner.glb"))
 print(f"[botlib] tris={B.tri_count()}")

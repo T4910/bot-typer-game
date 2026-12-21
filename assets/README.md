@@ -87,5 +87,5 @@ For single player. The world has no edge. `viewer/src/cityLayout.ts` is the work
 | enemy_pincer (dome spider with claws) | **approved** 2026-12-08 | 1,538 | idle, walk, attack, hit, death |
 | enemy_gun (tall turret walker) | **approved** 2026-12-16 | 1,120 | idle, walk, fire, hit, death |
 | review/enemy_runner (blue hopping chomper) | **approved** 2026-12-21, moves to `models/` with its `MODEL_FILES` entry | 448 | idle, walk, attack, hit, death |
-| review/enemy_jammer (hologram table with a rod and sphere) | in review | 1,048 | idle, walk, hit, death |
+| review/enemy_jammer (hologram table with a rod and sphere) | **approved** 2026-12-21, moves to `models/` with its `MODEL_FILES` entry | 1,048 | idle, walk, hit, death |
 | env/city_kit (45 pieces) | **approved** 2026-12-21 | 7,895 | none |

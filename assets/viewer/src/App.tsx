@@ -2,7 +2,6 @@ import { Canvas } from "@react-three/fiber";
 import { Suspense, useCallback, useEffect, useState } from "react";
 import { City, type CityStats, GHOST_OPACITY } from "./City";
 import { type CamMode, type ModelInfo, Stage } from "./Stage";
-import type { ZoneLook } from "./zone";
 
 interface ModelEntry {
 	name: string;
@@ -52,7 +51,6 @@ export function App() {
 	const [swarm, setSwarm] = useState(params.get("swarm") ?? "");
 	const [holo, setHolo] = useState(params.get("holo") === "1");
 	const [jammer, setJammer] = useState(params.get("jammer") ?? "");
-	const [zone, setZone] = useState<ZoneLook>(params.get("zone") === "sweep" ? "sweep" : "grid");
 	const [vanishId, setVanishId] = useState(0);
 	const [city, setCity] = useState<CityStats | null>(null);
 	const isKit = model === KIT;
@@ -79,10 +77,7 @@ export function App() {
 			if (!autoWalk) q.set("walk", "0");
 			if (fade !== GHOST_OPACITY) q.set("fade", String(fade));
 			if (swarm) q.set("swarm", swarm);
-			if (jammer) {
-				q.set("jammer", jammer);
-				q.set("zone", zone);
-			}
+			if (jammer) q.set("jammer", jammer);
 			const at = params.get("at");
 			if (at) q.set("at", at);
 		}
@@ -92,7 +87,7 @@ export function App() {
 		if (markers) q.set("markers", "1");
 		if (holo) q.set("holo", "1");
 		history.replaceState(null, "", `?${q}`);
-	}, [model, clip, cam, aimTest, markers, isKit, isScene, piece, seed, autoWalk, fade, swarm, holo, jammer, zone]);
+	}, [model, clip, cam, aimTest, markers, isKit, isScene, piece, seed, autoWalk, fade, swarm, holo, jammer]);
 
 	useEffect(() => {
 		if (!isKit || !url) return;
@@ -191,12 +186,6 @@ export function App() {
 										</option>
 									))}
 								</select>
-								{jammer && (
-									<select value={zone} onChange={(e) => setZone(e.target.value as ZoneLook)}>
-										<option value="sweep">circle: turning light</option>
-										<option value="grid">circle: lit tiles</option>
-									</select>
-								)}
 								<p className="dim">Or steer with the arrow keys. New blocks appear as the bot moves.</p>
 							</>
 						)}
@@ -310,7 +299,7 @@ export function App() {
 					<Canvas shadows dpr={[1, 2]}>
 						<Suspense fallback={null}>
 							{isScene ? (
-								<City url={url} seed={seed} cam={cam} bloom={bloom} autoWalk={autoWalk} fade={fade} swarm={swarm || null} holo={holo} jammer={jammer || null} zone={zone} onSteer={onSteer} onStats={setCity} />
+								<City url={url} seed={seed} cam={cam} bloom={bloom} autoWalk={autoWalk} fade={fade} swarm={swarm || null} holo={holo} jammer={jammer || null} onSteer={onSteer} onStats={setCity} />
 							) : (
 							<Stage
 								key={`${url}/${piece}/${holo}`}

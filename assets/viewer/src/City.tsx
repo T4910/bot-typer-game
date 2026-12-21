@@ -7,7 +7,7 @@ import { Tile } from "../../../packages/sim/src";
 import { CHUNK, type Chunk, cityChunk, hidesBot, type Placement, type Tower } from "./cityLayout";
 import { VANISH_TIME } from "./hologram";
 import { BeamSource, type CamMode, useHologram } from "./Stage";
-import { Zone, type ZoneLook } from "./zone";
+import { Zone } from "./zone";
 
 const SKY = "#cfd8d9";
 const FOG = "#d3d8d5";
@@ -67,7 +67,6 @@ interface CityProps {
 	holo: boolean;
 	/** A jammer model to stand near the bot, inside its circle. */
 	jammer: string | null;
-	zone: ZoneLook;
 	/** The arrow keys were used, so auto-walk should stop. */
 	onSteer: () => void;
 	onStats: (s: CityStats) => void;
@@ -223,7 +222,7 @@ class World {
 }
 
 /** Endless city on the real tile rules: walk with the arrow keys, or let the bot walk itself. */
-export function City({ url, seed, cam, bloom, autoWalk, fade, swarm, holo, jammer, zone, onSteer, onStats }: CityProps) {
+export function City({ url, seed, cam, bloom, autoWalk, fade, swarm, holo, jammer, onSteer, onStats }: CityProps) {
 	const { scene } = useGLTF(url);
 	const bot = useRobot("player");
 	const world = useMemo(() => new World(seed), [seed]);
@@ -406,7 +405,7 @@ export function City({ url, seed, cam, bloom, autoWalk, fade, swarm, holo, jamme
 				<Enemy key={name} name={name} x={x} z={z} rot={rot} />
 			))}
 			{swarm && Array.from({ length: SWARM_SIZE }, (_, i) => <Runner key={`${swarm}/${i}/${holo}`} name={swarm} index={i} walker={walker} holo={holo && i % 2 === 1} />)}
-			{jammer && <Jammer key={jammer} name={jammer} zone={zone} walker={walker} />}
+			{jammer && <Jammer key={jammer} name={jammer} walker={walker} />}
 			{swarm && holo && !jammer && <BeamSource at={BEAM_SOURCE} />}
 			{bloom && (
 				<EffectComposer>
@@ -495,20 +494,20 @@ function Enemy({ name, x, z, rot }: { name: string; x: number; z: number; rot: n
 }
 
 /** Faces the bot in the middle of its circle, and moves the beam source to its lens. */
-function Jammer({ name, zone, walker }: { name: string; zone: ZoneLook; walker: React.RefObject<{ x: number; z: number }> }) {
+function Jammer({ name, walker }: { name: string; walker: React.RefObject<{ x: number; z: number }> }) {
 	const { model, mixer, play } = useRobot(name);
 	const lens = useMemo(() => model.getObjectByName("lens"), [model]);
 	const group = useRef<THREE.Group>(null);
 	const circle = useRef<Zone | null>(null);
 	useLayoutEffect(() => {
-		const made = new Zone(zone);
+		const made = new Zone();
 		circle.current = made;
 		group.current?.add(made.mesh);
 		return () => {
 			circle.current = null;
 			made.dispose();
 		};
-	}, [zone]);
+	}, []);
 	useFrame(({ clock }, dt) => {
 		play("idle");
 		mixer.update(dt);

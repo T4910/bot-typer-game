@@ -329,11 +329,12 @@ describe("a trail of enemies", () => {
 
 	it("send a runner after the players for each enemy of a trail moved, up to a limit each wave", () => {
 		const { runnersPerWave } = CONFIG.enemy.trail;
-		const moveTrail = (runnersLeft: number) => {
+		const moveTrail = (runnersLeft: number, wave = 3) => {
 			const { world, runAhead } = trail(crowd, distance - 2, {
 				portalsAt: [2, 30],
 			});
 			Object.assign(world.wave, {
+				number: wave,
 				trailRunnersLeft: runnersLeft,
 				nextRunnerAt: Number.POSITIVE_INFINITY,
 			});
@@ -346,6 +347,28 @@ describe("a trail of enemies", () => {
 			trailRunnersLeft: runnersPerWave - crowd,
 		});
 		expect(moveTrail(1)).toMatchObject({ runnersDue: 1, trailRunnersLeft: 0 });
+		expect(moveTrail(runnersPerWave, 2)).toMatchObject({ runnersDue: 0 });
+	});
+
+	it("give each wave its own runners for trails", () => {
+		const world = quietWorld();
+		addPlayer(world, "p", "P");
+		world.wave.nextWaveAt = world.time;
+		step(world, DT);
+		expect(world.wave.trailRunnersLeft).toBe(CONFIG.enemy.trail.runnersPerWave);
+	});
+
+	it("use a portal behind rather than a word slot ahead, and leave the trail where it is", () => {
+		const { world, runAhead } = trail(crowd, distance - 2);
+		const behind = vec(2, 10);
+		world.map = { ...world.map, portals: [behind], slots: [vec(30, 5)] };
+		Object.assign(world.wave, { remaining: 1, nextSpawnAt: world.time });
+		drainEvents(world);
+		runAhead();
+		const [spawned] = run(world, DT).filter((e) => e.type === "enemySpawned");
+		expect(spawned?.pos).toEqual(tileCenter(behind));
+		run(world, after + 1);
+		expect(world.wave.recalled).toEqual([]);
 	});
 
 	it("let new enemies out ahead of a running player when a portal there is free", () => {

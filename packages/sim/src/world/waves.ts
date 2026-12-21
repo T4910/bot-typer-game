@@ -79,7 +79,7 @@ function entrancesIn(
 		.map(({ pos }) => pos);
 }
 
-/** The nearest portals in spawn range that pass `isWanted`. Word slots stand in where there are none, and small maps use any portal. */
+/** The nearest portals in spawn range, of those that pass `isWanted`. Word slots stand in only where no portal is in range, and small maps use any portal. */
 function portalsInPlay(
 	world: World,
 	isWanted: (at: Vec) => boolean = () => true,
@@ -92,8 +92,9 @@ function portalsInPlay(
 		() => entrancesIn(world, portals, 0),
 	];
 	for (const search of searches) {
-		const found = search().filter(isWanted);
-		if (found.length > 0) return found.slice(0, WAVE.portalChoices);
+		const found = search();
+		if (found.length > 0)
+			return found.filter(isWanted).slice(0, WAVE.portalChoices);
 	}
 	return [];
 }
@@ -171,17 +172,18 @@ const fitsTitan = (world: World, { x, y }: TileCoord) =>
 	isWalkable(groundFor(world.map, "titan").map, x, y);
 
 /** A titan needs room around it: the nearest portals that have some, or else word slots. */
-function titanEntrances(world: World): Vec[] {
+function titanEntrances(
+	world: World,
+	isWanted: (at: Vec) => boolean = () => true,
+): Vec[] {
 	const { portals, slots } = world.map;
+	const { clearance } = WAVE.titan;
+	const nearest = (found: Vec[]) => found.slice(0, WAVE.portalChoices);
 	for (const tiles of [portals, slots]) {
 		const roomy = tiles.filter((t) => fitsTitan(world, t));
 		const found = entrancesIn(world, roomy, WAVE.portalDistance.min);
-		const free = freeOf(
-			world,
-			found.slice(0, WAVE.portalChoices),
-			WAVE.titan.clearance,
-		);
-		if (free.length > 0) return free;
+		if (nearest(found).some((at) => isFree(world, at, clearance)))
+			return freeOf(world, nearest(found.filter(isWanted)), clearance);
 	}
 	return [];
 }
@@ -233,7 +235,7 @@ function isLeftBehind(world: World, enemy: Enemy) {
 	if (enemy.projectedBy !== null) return false;
 	if (distanceToPlayers(world, enemy.pos) <= distance) return false;
 	return alivePlayers(world).every((player) => {
-		const heading = runHeading(player);
+		const heading = player.path.length > 1 ? runHeading(player) : null;
 		const away = angleTo(player.pos, enemy.pos);
 		return heading !== null && angleBetween(heading, away) > behind;
 	});
@@ -287,6 +289,7 @@ function recallStrays(world: World) {
 }
 
 function sendRunnersAfterTrail(wave: WaveState, moved: number) {
+	if (wave.number < WAVE.swarmShare.fromWave) return;
 	const extra = Math.min(moved, wave.trailRunnersLeft);
 	wave.runnersDue += extra;
 	wave.trailRunnersLeft -= extra;
@@ -378,7 +381,7 @@ function hasRoomForMore(world: World) {
 	return wave.remaining > 0 && realEnemies(world) + wave.runnersDue < maxAlive;
 }
 
-/** Free entrances for `arrival`, ahead of running players where any are: only there for a recalled enemy, which takes the one most in front. */
+/** Free entrances for `arrival`, ahead of running players where there are any. A recalled enemy waits for one ahead, and takes the one most in front. */
 function entrancesFor(world: World, arrival: Arrival): Vec[] {
 	const running = isAnyoneRunning(world);
 	const ahead = running ? freeAhead(world, arrival) : [];
@@ -396,7 +399,7 @@ const freeAnywhere = (world: World, arrival: Arrival) =>
 
 const freeAhead = (world: World, arrival: Arrival) =>
 	isTitan(arrival)
-		? titanEntrances(world).filter((at) => isAhead(world, at))
+		? titanEntrances(world, (at) => isAhead(world, at))
 		: freeOf(world, portalsAhead(world));
 
 /** The first in line that has a free entrance comes out; those without one let the rest pass. */

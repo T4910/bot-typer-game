@@ -31,18 +31,22 @@ const [START_X = 0.5, START_Z = 0.5] = (new URLSearchParams(location.search).get
 const JAMMER_AT = new THREE.Vector3(START_X - 3.8, 0, START_Z + 1);
 /** The jammer's lens; without a jammer, a small light stands in for it. */
 const BEAM_SOURCE = new THREE.Vector3(START_X - 3.5, 0.9, START_Z + 1);
+/** Where the demo titan starts its walk, and where it stops to slam. */
+const TITAN_FROM = new THREE.Vector3(START_X + 6.8, 0, START_Z - 1.7);
 const TITAN_AT = new THREE.Vector3(START_X + 2.8, 0, START_Z - 0.7);
 const TITAN_TURN = Math.atan2(START_X - TITAN_AT.x, START_Z - TITAN_AT.z);
 const TITAN_BAYS = ["enemy_pincer", "enemy_pincer", "enemy_pincer", "enemy_pincer", "enemy_gun"];
 /** The demo titan's clips and the second each one starts; it begins again at `TITAN_LOOP`. */
-const TITAN_SCRIPT: [string, number][] = [["idle", 0], ["attack", 1], ["idle", 2.8], ["fire", 3.4], ["idle", 4.8], ["death", 5.6], ["open", 6.1]];
-const TITAN_LOOP = 11;
-const SLAM_AT = 1;
+const TITAN_WALK = 5.15;
+const TITAN_SCRIPT: [string, number][] = [["walk", 0], ["attack", 5.4], ["idle", 7.2], ["death", 7.8], ["open", 8.3]];
+const TITAN_LOOP = 13;
+const SLAM_AT = 5.4;
 const SLAM_HIT = 0.8;
-const SHOT_AT = 4.4;
-const LASER_AT = 3.6;
+/** It shoots while it walks, each time `FIRE_LEAD` seconds after `fire` starts. */
+const FIRES = [0.5, 3];
+const FIRE_LEAD = 1;
 const BOLT_SPEED = 6;
-const RELEASE_AT = 7.15;
+const RELEASE_AT = 9.35;
 const LEAP_TIME = 0.45;
 /** Turns the landing spots so that none is on top of the bot. */
 const LEAP_TURN = 0.6;
@@ -500,7 +504,12 @@ function useRobot(name: string) {
 			current?.fadeOut(fade);
 			current = next;
 		};
-		return { model, mixer, play };
+		/** Plays a clip that only moves its own nodes on top of the current one. */
+		const layer = (clip: string) => {
+			const action = mixer.clipAction(animations.find((a) => a.name === clip) as THREE.AnimationClip);
+			action.setLoop(THREE.LoopOnce, 1).reset().play();
+		};
+		return { model, mixer, play, layer };
 	}, [scene, animations]);
 }
 
@@ -554,6 +563,7 @@ function Titan({ name, walker }: { name: string; walker: React.RefObject<{ x: nu
 	const beam = useMemo(() => new THREE.BoxGeometry(0.02, 0.02, 1).translate(0, 0, 0.5), []);
 	const start = useRef<number | null>(null);
 	const group = useRef<THREE.Group>(null);
+	const fired = useRef(Number.POSITIVE_INFINITY);
 	const slam = useRef<Slam | null>(null);
 	const laser = useRef<THREE.Mesh>(null);
 	const bolt = useRef<THREE.Mesh>(null);
@@ -571,26 +581,35 @@ function Titan({ name, walker }: { name: string; walker: React.RefObject<{ x: nu
 		const t = (clock.elapsedTime - start.current) % TITAN_LOOP;
 		const out = t - RELEASE_AT;
 		const clip = TITAN_SCRIPT.findLast(([, at]) => at <= t)?.[0] ?? "idle";
-		titan.play(clip, clip !== "idle");
+		titan.play(clip, clip !== "idle" && clip !== "walk");
+		group.current?.position.lerpVectors(TITAN_FROM, TITAN_AT, Math.min(1, t / TITAN_WALK));
+		const firing = FIRES.findLast((at) => at <= t) ?? Number.POSITIVE_INFINITY;
+		const shotAge = t - firing - FIRE_LEAD;
+		if (fired.current !== firing) {
+			fired.current = firing;
+			if (Number.isFinite(firing)) titan.layer("fire");
+		}
 		titan.mixer.update(dt);
 		slam.current?.update(t - SLAM_AT, SLAM_HIT);
 
 		const target = shot.at.set(walker.current.x, 0.35, walker.current.z);
-		if (t < SHOT_AT) {
+		if (t < SLAM_AT) {
 			aim.parent?.updateWorldMatrix(true, false);
 			const d = (aim.parent as THREE.Object3D).worldToLocal(target.clone()).sub(aim.position);
 			aim.rotation.set(-Math.atan2(d.y, Math.hypot(d.x, d.z)), Math.atan2(d.x, d.z), 0, "YXZ");
+		}
+		if (!(shotAge >= 0)) {
 			muzzle.getWorldPosition(shot.from);
 			shot.way.subVectors(target, shot.from);
 		}
 		if (laser.current) {
 			const at = eye.getWorldPosition(laser.current.position);
-			laser.current.visible = t > LASER_AT && t < SHOT_AT;
+			laser.current.visible = shotAge > -0.8 && shotAge < 0;
 			laser.current.scale.z = at.distanceTo(target);
 			laser.current.lookAt(target);
 		}
 		if (bolt.current) {
-			const flown = ((t - SHOT_AT) * BOLT_SPEED) / shot.way.length();
+			const flown = (shotAge * BOLT_SPEED) / shot.way.length();
 			bolt.current.visible = flown >= 0 && flown < 1;
 			bolt.current.position.copy(shot.from).addScaledVector(shot.way, flown);
 		}
@@ -615,7 +634,7 @@ function Titan({ name, walker }: { name: string; walker: React.RefObject<{ x: nu
 	});
 	return (
 		<>
-			<group ref={group} position={TITAN_AT} rotation-y={TITAN_TURN}>
+			<group ref={group} rotation-y={TITAN_TURN}>
 				<primitive object={titan.model} />
 			</group>
 			<mesh ref={laser} geometry={beam}>

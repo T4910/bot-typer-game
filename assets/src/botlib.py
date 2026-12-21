@@ -459,9 +459,10 @@ def tri_count():
     return total
 
 
-def _strip_channels(glb_path, drop_nodes):
+def _strip_channels(glb_path, drop_nodes, layers):
     """Remove animation channels that clips must not drive: any channel targeting a node in
-    `drop_nodes` (client-driven, e.g. `aim`) and every `scale` channel (rigid rigs never scale)."""
+    `drop_nodes` (client-driven, e.g. `aim`) and every `scale` channel (rigid rigs never scale). Each clip in
+    `layers` keeps only its own nodes and no other clip touches them, so it can play over any other."""
     import json
 
     data = open(glb_path, "rb").read()
@@ -469,9 +470,12 @@ def _strip_channels(glb_path, drop_nodes):
     j = json.loads(data[20:20 + jlen])
     rest = data[20 + jlen:]
     names = [n.get("name") for n in j["nodes"]]
+    layered = {n for nodes in layers.values() for n in nodes}
     for a in j.get("animations", []):
+        own = layers.get(a["name"])
         keep = [c for c in a["channels"]
-                if c["target"]["path"] != "scale" and names[c["target"]["node"]] not in drop_nodes]
+                if c["target"]["path"] != "scale" and names[c["target"]["node"]] not in drop_nodes
+                and (names[c["target"]["node"]] in own if own else names[c["target"]["node"]] not in layered)]
         used = sorted({c["sampler"] for c in keep})
         remap = {old: i for i, old in enumerate(used)}
         a["samplers"] = [a["samplers"][i] for i in used]
@@ -485,7 +489,7 @@ def _strip_channels(glb_path, drop_nodes):
     open(glb_path, "wb").write(out)
 
 
-def export_glb(glb, client_nodes=()):
+def export_glb(glb, client_nodes=(), layers={}):
     os.makedirs(os.path.dirname(glb), exist_ok=True)
     bpy.ops.export_scene.gltf(
         filepath=glb,
@@ -506,7 +510,7 @@ def export_glb(glb, client_nodes=()):
         export_lights=False,
         export_cameras=False,
     )
-    _strip_channels(glb, set(client_nodes))
+    _strip_channels(glb, set(client_nodes), layers)
 
 
 def save_blend(name):

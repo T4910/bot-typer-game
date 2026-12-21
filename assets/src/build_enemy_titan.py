@@ -7,7 +7,7 @@ Out: apps/client/public/models/review/enemy_titan.glb
 Client nodes (never keyed): `aim`, `eye`, `muzzle`, as on enemy_gun. `head` is the label anchor.
 `bay.1` to `bay.4` (pincers) and `bay.5` (gunner) hold the passengers.
 Clips: idle, walk, attack, fire, hit, death, open. `attack` slams at t = 0.8 s, `fire` shoots at
-t = 1.0 s, and `open` follows `death`: the shell bursts at t = 0.9 s. Faces +Z in three.
+t = 1.0 s and only moves the hull and gun, so play it over `walk`. `open` follows `death`: the shell bursts at t = 0.9 s. Faces +Z in three.
 """
 import math
 import os
@@ -30,6 +30,7 @@ sp = B.Spider({
 P = sp.P
 HIP, KNEE, FOOT = (0.72, 1.12), (1.2, 1.72), (1.74, 0.0)  # (r, z) along each leg
 FOOT_RADIUS = 0.24
+SIZE = 1.08
 b = B.Builder()
 
 
@@ -95,7 +96,8 @@ def spot(angle, r, z):
 
 bones = [
     B.bone("root", (0, 0, 0), None),
-    B.bone("body", (0, 0, 1.1), "root"),
+    B.bone("recoil", (0, 0, 1.1), "root"),
+    B.bone("body", (0, 0, 1.1), "recoil"),
 ] + sp.bones([("hip", "root", *HIP), ("tibia", "hip", *KNEE)])
 
 for leg in sp.dirs:
@@ -142,6 +144,7 @@ b.cyl("gun", "red", 0.035, 0.015, (0, -0.547, GUN_Z + 0.125), rot=(90, 0, 0), se
 objs = b.build("P_")
 arm = B.armature("enemy_titan", bones)
 B.parent_parts(arm, objs)
+arm.scale = (SIZE,) * 3
 
 
 def planted(frame, drop, slide=0.0):
@@ -196,10 +199,10 @@ B.clip(arm, "attack", 55, B.keys(
     {"body": [(1, {}), (14, {"rot": (-5, 0, 0)}), (20, {"rot": (-6, 0, 0)}), (25, {}), (55, {})]},
 ), skip=SKIP)
 
-B.clip(arm, "fire", 43, B.keys(
-    sink([(1, 0, 1), (8, 0.1, 0.6), (34, 0.1, 1), (43, 0, 1)]),
-    {"gun": [(1, {}), (8, {"loc": W(0, 0.03, 0)}), (31, {"loc": W(0, 0.03, 0)}), (33, {"loc": W(0, 0.14, 0)}), (43, {})]},
-), skip=SKIP)
+B.clip(arm, "fire", 43, {
+    "gun": [(1, {}), (8, {"loc": W(0, 0.03, 0)}), (31, {"loc": W(0, 0.03, 0)}), (33, {"loc": W(0, 0.16, 0)}), (43, {})],
+    "recoil": [(1, {}), (31, {}), (33, {"loc": W(0, 0.09, 0.01), "rot": (-3.5, 0, 0)}), (38, {"loc": W(0, 0.02, 0), "rot": (-0.5, 0, 0)}), (43, {})],
+}, skip=SKIP)
 
 B.clip(arm, "hit", 11, B.keys(
     sink([(1, 0, 1), (3, 0.06, 1), (11, 0, 1)]),
@@ -224,5 +227,5 @@ B.clip(arm, "open", 38, B.keys(
 ), skip=SKIP)
 
 B.check_floor(arm, tol=0.03)
-B.export_glb(os.path.join(B.MODELS_OUT, "review", "enemy_titan.glb"), SKIP)
+B.export_glb(os.path.join(B.MODELS_OUT, "review", "enemy_titan.glb"), SKIP, {"fire": ("gun", "recoil")})
 print(f"[botlib] tris={B.tri_count()}")

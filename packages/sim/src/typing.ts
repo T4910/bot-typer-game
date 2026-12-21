@@ -103,7 +103,8 @@ export function pressKey(
 	words: readonly ActiveWord[],
 ): TypingResult {
 	const key = rawKey.toLowerCase();
-	if (key.length !== 1 || key < "a" || key > "z") return { state, events: [] };
+	const isLetter = key.length === 1 && key >= "a" && key <= "z";
+	if (!isLetter || words.length === 0) return { state, events: [] };
 
 	const wrongKey = (): TypingResult => ({
 		state: {

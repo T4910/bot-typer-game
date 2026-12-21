@@ -92,6 +92,11 @@ describe("pressKey", () => {
 		expect(state.typos).toBe(2);
 	});
 
+	it("counts nothing against you while there is nothing to type", () => {
+		const idle = emptyTyping();
+		expect(pressKey(idle, "b", [])).toEqual({ state: idle, events: [] });
+	});
+
 	it("is case-insensitive and ignores non-letters", () => {
 		expect(type("C A").state.buffer).toBe("ca");
 	});

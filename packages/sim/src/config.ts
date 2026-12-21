@@ -31,7 +31,14 @@ export const CONFIG = {
 		directChaseRange: 3,
 		recallDistance: 27,
 		/** With this many enemies out, those left off-screen behind running players for a while are moved to a portal ahead. */
-		trail: { crowd: 5, distance: 13, behind: Math.PI / 2, after: 1.5 },
+		trail: {
+			crowd: 5,
+			distance: 13,
+			behind: Math.PI / 2,
+			after: 1.5,
+			/** Players' way is judged this many waypoints along their route, so a nudge doesn't swing it. */
+			headingSteps: 4,
+		},
 		/** Some of these keep coming for as long as they can find a way to the players. */
 		followers: { kinds: ["jammer", "titan"], share: 0.4 },
 		chaseWalk: 45,

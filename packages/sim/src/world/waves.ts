@@ -198,11 +198,14 @@ const isOutrun = (world: World, enemy: Enemy) => {
 	return isFar && !keepsFollowing(world, enemy);
 };
 
-/** Where a player is running; null while they stand still or type a sticky sentence. */
+/** Where a player is running; null while they stand still, are all but there, or type a sticky sentence. */
 function runHeading(player: Player): number | null {
-	const [next] = player.path;
-	if (!next || isTypingSentence(player)) return null;
-	return angleTo(player.pos, tileCenter(next));
+	const { path, pos } = player;
+	const along =
+		path[Math.min(path.length, CONFIG.enemy.trail.headingSteps) - 1];
+	if (!along || isTypingSentence(player)) return null;
+	const towards = tileCenter(along);
+	return dist(pos, towards) < 1 ? null : angleTo(pos, towards);
 }
 
 const isAnyoneRunning = (world: World) =>
@@ -236,12 +239,14 @@ const hasPortalAhead = (world: World) =>
 		(at) => isAhead(world, at) && isFree(world, at, WAVE.portalClearance),
 	);
 
+type RecallReason = "outrun" | "trailing";
+
 /** Sends an enemy back into the wave; outrun runners rejoin their swarm, the rest come back one by one. */
-function recall(world: World, enemy: Enemy, isOutrun: boolean) {
+function recall(world: World, enemy: Enemy, reason: RecallReason) {
 	removeEnemy(world, enemy);
 	if (enemy.projectedBy !== null) return;
 	const { kind, tier, words } = enemy;
-	if (kind === "runner" && isOutrun) world.wave.runnersDue++;
+	if (kind === "runner" && reason === "outrun") world.wave.runnersDue++;
 	else {
 		world.wave.remaining++;
 		world.wave.recalled.push({ kind, tier, wordsLeft: words.length });
@@ -255,7 +260,7 @@ function recallStrays(world: World) {
 	let canMoveAhead: boolean | null = null;
 	for (const enemy of world.enemies.values()) {
 		if (isOutrun(world, enemy)) {
-			recall(world, enemy, true);
+			recall(world, enemy, "outrun");
 			continue;
 		}
 		const isBehind = isCrowded && isLeftBehind(world, enemy);
@@ -267,7 +272,7 @@ function recallStrays(world: World) {
 			world.time - enemy.leftBehindSince >= after;
 		if (!isTrailing) continue;
 		canMoveAhead ??= hasPortalAhead(world);
-		if (canMoveAhead) recall(world, enemy, false);
+		if (canMoveAhead) recall(world, enemy, "trailing");
 	}
 }
 
@@ -334,16 +339,20 @@ function nextInLine(wave: WaveState, order: LineOrder): Arrival | null {
 	if (order === "titanFirst" && recalledTitan)
 		return { from: "recalled", enemy: recalledTitan };
 	if (order === "titanFirst" && titanDue) return { from: "titanPlace" };
-	const first =
-		order === "newOnly"
-			? undefined
-			: order === "titansWait"
-				? recalled.find((e) => e.kind !== "titan")
-				: recalled[0];
+	const first = firstRecalled(recalled, order);
 	if (first) return { from: "recalled", enemy: first };
 	const heldBack = recalled.length + (titanDue ? 1 : 0);
 	if (remaining > heldBack) return { from: "roll" };
 	return order !== "titansWait" && titanDue ? { from: "titanPlace" } : null;
+}
+
+function firstRecalled(
+	recalled: readonly Recalled[],
+	order: LineOrder,
+): Recalled | undefined {
+	if (order === "newOnly") return undefined;
+	if (order === "titansWait") return recalled.find((e) => e.kind !== "titan");
+	return recalled[0];
 }
 
 function hasRoomForMore(world: World) {
@@ -367,16 +376,19 @@ function entrancesFor(world: World, arrival: Arrival): Vec[] {
 /** The first in line that has a free entrance comes out; those without one let the rest pass. */
 function spawnNext(world: World) {
 	if (!hasRoomForMore(world) || world.time < world.wave.nextSpawnAt) return;
-	const orders: LineOrder[] = ["inLine", "titansWait", "newOnly"];
-	for (const order of orders) if (tryLetOut(world, order)) return;
+	let stuck = tryLetOut(world, "inLine");
+	if (stuck && isTitan(stuck)) stuck = tryLetOut(world, "titansWait");
+	if (stuck?.from === "recalled") tryLetOut(world, "newOnly");
 }
 
-function tryLetOut(world: World, order: LineOrder): boolean {
+/** Lets the next in line out; returns it instead if no entrance was free for it. */
+function tryLetOut(world: World, order: LineOrder): Arrival | null {
 	const next = nextInLine(world.wave, order);
-	const [entrance] = next ? entrancesFor(world, next) : [];
-	if (!next || !entrance) return false;
+	if (!next) return null;
+	const [entrance] = entrancesFor(world, next);
+	if (!entrance) return next;
 	letOut(world, next, entrance);
-	return true;
+	return null;
 }
 
 /** A player who comes close to a portal may draw the next enemy out of it, a waiting titan first. */

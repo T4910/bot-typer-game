@@ -8,7 +8,13 @@ import { addPlayer, faceTowards, routeTo } from "./players";
 import { createWorld, drainEvents, type GameMode } from "./state";
 import { step } from "./step";
 import { arena, DT, player0, quietWorld, run, submit } from "./test-world";
-import { rollEnemy, spawnInterval, startSwarm, swarmSize } from "./waves";
+import {
+	rollEnemy,
+	spawnInterval,
+	startSwarm,
+	swarmSize,
+	updateWaves,
+} from "./waves";
 
 function swarmWorld(
 	wave: number,
@@ -299,6 +305,26 @@ describe("a trail of enemies", () => {
 			remaining: 1,
 			recalled: [{ kind: "pincer" }],
 		});
+	});
+
+	it("judge where the players run from further along the route, so a nudge doesn't swing it", () => {
+		const rows = Array.from({ length: 12 }, () => ".".repeat(70));
+		const map = { ...arena(rows), portals: [vec(5, 0)] };
+		const world = quietWorld("single", map);
+		const player = addPlayer(world, "p", "P");
+		player.pos = vec(20.5, 5.5);
+		player.path = [
+			{ x: 20, y: 5 },
+			...(routeTo(world, player, { x: 60, y: 5 }) ?? []),
+		];
+		player.pos = vec(20.49, 5.54);
+		Object.assign(world.wave, {
+			remaining: 1,
+			recalled: [{ kind: "pincer", tier: 1, wordsLeft: 1 }],
+			nextSpawnAt: world.time,
+		});
+		updateWaves(world);
+		expect(world.wave.recalled).toHaveLength(1);
 	});
 
 	it("bring them back with only the words they had left", () => {

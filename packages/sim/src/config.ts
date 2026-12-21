@@ -17,6 +17,7 @@ export const CONFIG = {
 	player: {
 		maxHp: 100,
 		radius: 0.35,
+		pushShare: 0.3,
 		speed: 3.2,
 		regenDelay: 4,
 		regenPerSecond: 5,
@@ -33,6 +34,7 @@ export const CONFIG = {
 		pincer: {
 			words: 3,
 			knockback: 0.4,
+			pushShare: 0.7,
 			radius: 0.42,
 			speed: { 1: 1.4, 2: 1.6, 3: 1.85 },
 			reach: 0.15,
@@ -47,6 +49,7 @@ export const CONFIG = {
 		gunner: {
 			words: 3,
 			knockback: 0.4,
+			pushShare: 0.7,
 			radius: 0.4,
 			speed: { 1: 1.2, 2: 1.3, 3: 1.4 },
 			minRange: 3.5,
@@ -58,6 +61,7 @@ export const CONFIG = {
 		jammer: {
 			words: 3,
 			knockback: 0.4,
+			pushShare: 0.7,
 			radius: 0.42,
 			speed: { 1: 1.0, 2: 1.0, 3: 1.0 },
 			standOff: 4,
@@ -70,6 +74,7 @@ export const CONFIG = {
 		runner: {
 			words: 1,
 			knockback: 0.4,
+			pushShare: 0.7,
 			radius: 0.25,
 			speed: { 1: 2.8, 2: 2.8, 3: 2.8 },
 			reach: 0.15,
@@ -84,6 +89,7 @@ export const CONFIG = {
 		titan: {
 			words: 5,
 			knockback: 0,
+			pushShare: 0.05,
 			radius: 1.45,
 			speed: { 1: 0.8, 2: 0.8, 3: 0.8 },
 			reach: 0.4,
@@ -94,7 +100,8 @@ export const CONFIG = {
 			damage: 25,
 			hitsEveryone: true,
 			playerKnockback: 0.6,
-			gun: { minRange: 4, maxRange: 9, aimTime: 1.0, cooldown: 2.5 },
+			slamRecovery: 1.0,
+			gun: { minRange: 3, maxRange: 9, aimTime: 1.0, cooldown: 2.5 },
 			passengers: ["pincer", "pincer", "pincer", "pincer", "gunner"],
 			passengerStun: 1.5,
 			opensAfter: 1.55,

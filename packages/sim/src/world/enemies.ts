@@ -142,15 +142,17 @@ export function hitEnemy(
 	return false;
 }
 
-/** How far from a player, in tiles, to look for ground when the player is somewhere the enemy can't stand. */
 const NEARBY = 2;
 
+/** The tile itself, or the nearest ones an enemy can stand on when it doesn't fit there. */
 function groundNear(map: GameMap, t: TileCoord): TileCoord[] {
 	if (isWalkable(map, t.x, t.y)) return [t];
 	const side = Array.from({ length: 2 * NEARBY + 1 }, (_, i) => i - NEARBY);
-	return side
+	const free = side
 		.flatMap((dy) => side.map((dx) => vec(t.x + dx, t.y + dy)))
 		.filter(({ x, y }) => isWalkable(map, x, y));
+	const nearest = Math.min(...free.map((at) => dist(at, t)));
+	return free.filter((at) => dist(at, t) === nearest);
 }
 
 function chaseField(world: World, map: GameMap): Float64Array {
@@ -214,12 +216,13 @@ function advance(world: World, enemy: Enemy, towards: Vec, dt: number) {
 	moveTowards(enemy.pos, towards, speed * dt);
 }
 
+/** Returns false when no neighbouring tile is any better. */
 function followField(
 	world: World,
 	enemy: Enemy,
 	direction: "towards" | "away",
 	dt: number,
-) {
+): boolean {
 	const { map } = groundFor(world.map, enemy.kind);
 	const field = chaseField(world, map);
 	const here = tileOf(enemy.pos);
@@ -227,7 +230,9 @@ function followField(
 		direction === "towards"
 			? downhill(map, field, here)
 			: uphill(map, field, here);
-	if (next !== null) advance(world, enemy, tileCenter(next), dt);
+	if (next === null) return false;
+	advance(world, enemy, tileCenter(next), dt);
+	return true;
 }
 
 function updatePincer(world: World, enemy: Enemy, target: Player, dt: number) {
@@ -303,8 +308,8 @@ function approach(world: World, enemy: Enemy, target: Player, dt: number) {
 	const close =
 		dist(enemy.pos, target.pos) <= CONFIG.enemy.directChaseRange &&
 		hasLineOfSight(map, enemy.pos, target.pos);
-	if (close) advance(world, enemy, target.pos, dt);
-	else followField(world, enemy, "towards", dt);
+	if (close || !followField(world, enemy, "towards", dt))
+		advance(world, enemy, target.pos, dt);
 }
 
 function strike(
@@ -330,7 +335,9 @@ function updateTitan(world: World, enemy: Enemy, target: Player, dt: number) {
 		return;
 	}
 	const slam = chaseAndStrike(world, enemy, config, "slam", target, dt);
-	if (slam !== null) emit(world, { type: "slammed", enemyId: enemy.id });
+	if (slam === null) return;
+	enemy.stunnedUntil = world.time + config.slamRecovery;
+	emit(world, { type: "slammed", enemyId: enemy.id });
 }
 
 type Gun = typeof CONFIG.enemy.gunner | typeof CONFIG.enemy.titan.gun;

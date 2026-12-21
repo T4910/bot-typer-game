@@ -1,5 +1,5 @@
 import { CONFIG, type EnemyKind } from "../config";
-import { type GameMap, Tile, tileAt } from "../map";
+import { type GameMap, isInside, Tile, tileAt, tileIndex } from "../map";
 import { vec } from "../vec";
 
 /** Where a robot can walk: its centre stays on `map`'s floor, at least `margin` from anything blocked. */
@@ -14,12 +14,10 @@ const titanMaps = new WeakMap<GameMap, GameMap>();
 
 function hasRoomForTitan(map: GameMap, index: number): boolean {
 	const { x, y } = tileAt(map, index);
-	const { origin, width, height, tiles } = map;
-	for (let dy = -TITAN_OVERHANG; dy <= TITAN_OVERHANG; dy++) {
-		for (let dx = -TITAN_OVERHANG; dx <= TITAN_OVERHANG; dx++) {
-			const at = vec(x + dx - origin.x, y + dy - origin.y);
-			const isInside = at.x >= 0 && at.y >= 0 && at.x < width && at.y < height;
-			if (!isInside || tiles[at.y * width + at.x] === Tile.Building)
+	for (let ty = y - TITAN_OVERHANG; ty <= y + TITAN_OVERHANG; ty++) {
+		for (let tx = x - TITAN_OVERHANG; tx <= x + TITAN_OVERHANG; tx++) {
+			if (!isInside(map, tx, ty)) return false;
+			if (map.tiles[tileIndex(map, vec(tx, ty))] === Tile.Building)
 				return false;
 		}
 	}

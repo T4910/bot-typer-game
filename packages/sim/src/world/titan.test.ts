@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { CONFIG } from "../config";
-import { isWalkable, Tile, tileOf } from "../map";
+import { isWalkable, tileOf } from "../map";
 import { dist, vec } from "../vec";
 import { spawnEnemy } from "./enemies";
 import { groundFor } from "./ground";
@@ -55,6 +55,36 @@ describe("a titan's slam", () => {
 		expect(hits[0]).toMatchObject({ source: "slam", damage: TITAN.damage });
 		for (const { hp } of [player, mate])
 			expect(hp).toBe(CONFIG.player.maxHp - TITAN.damage);
+	});
+
+	it.each([
+		["straight on", vec(8.5, 14.5)],
+		["at an angle", vec(2.5, 13.5)],
+		["along the wall", vec(2.5, 5.5)],
+	])("reaches a player who hugs a wall, coming %s", (_, from) => {
+		const rows = Array.from({ length: 18 }, (_, y) =>
+			y > 0 && y < 4 ? `....${"B".repeat(10)}....` : ".".repeat(18),
+		);
+		const slots = [vec(1, 16)];
+		const map = { ...arena(rows), spawns: [vec(8, 4)], slots };
+		const world = quietWorld("single", map);
+		addPlayer(world, "p", "P").hp = Number.POSITIVE_INFINITY;
+		spawnEnemy(world, "titan", 3, from);
+		expect(run(world, 25)).toContainEqual(
+			expect.objectContaining({ type: "playerHit", source: "slam" }),
+		);
+	});
+
+	it("leaves the titan standing until it has got up again", () => {
+		const { world, titan } = facingTitan(vec(3.4, 5.5));
+		untilWindup(world, titan);
+		run(world, TITAN.windup + 2 * DT);
+		player0(world).pos = vec(10.5, 5.5);
+		const before = { ...titan.pos };
+		run(world, TITAN.slamRecovery - 0.2);
+		expect(titan.pos).toEqual(before);
+		run(world, 0.6);
+		expect(titan.pos).not.toEqual(before);
 	});
 
 	it("misses whoever has left the ring in time", () => {
@@ -209,17 +239,9 @@ describe("titans in a wave", () => {
 				let reached = false;
 				for (let i = 0; i < 60 * CONFIG.tickRate && !reached; i++) {
 					step(world, DT);
-					const { map } = world;
+					const { map } = groundFor(world.map, "titan");
 					const { x, y } = tileOf(titan.pos);
-					for (const [dx, dy] of [
-						[-1, 0],
-						[1, 0],
-						[0, -1],
-						[0, 1],
-					] as const) {
-						const tile = (y + dy - map.origin.y) * map.width + x + dx;
-						expect(map.tiles[tile - map.origin.x]).not.toBe(Tile.Building);
-					}
+					expect(isWalkable(map, x, y)).toBe(true);
 					reached = titan.attack.phase === "windup";
 				}
 				expect(reached).toBe(true);

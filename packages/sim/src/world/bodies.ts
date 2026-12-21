@@ -5,10 +5,6 @@ import type { Vec } from "../vec";
 import { type Ground, groundFor } from "./ground";
 import { alivePlayers, type World } from "./state";
 
-const PLAYER_PUSH_SHARE = 0.3;
-const ENEMY_PUSH_SHARE = 0.7;
-const TITAN_PUSH_SHARE = 0.05;
-
 export const enemyRadius = (kind: EnemyKind) => CONFIG.enemy[kind].radius;
 
 export function moveTowards(pos: Vec, target: Vec, maxStep: number): number {
@@ -107,14 +103,14 @@ function collectBodies(world: World): Body[] {
 			pos: e.pos,
 			radius: enemyRadius(e.kind),
 			ground: groundFor(world.map, e.kind),
-			pushShare: e.kind === "titan" ? TITAN_PUSH_SHARE : ENEMY_PUSH_SHARE,
+			pushShare: CONFIG.enemy[e.kind].pushShare,
 		})),
 		...alivePlayers(world).map((p) => ({
 			key: `player:${p.id}`,
 			pos: p.pos,
 			radius: CONFIG.player.radius,
 			ground: groundFor(world.map, "player"),
-			pushShare: PLAYER_PUSH_SHARE,
+			pushShare: CONFIG.player.pushShare,
 		})),
 	];
 }

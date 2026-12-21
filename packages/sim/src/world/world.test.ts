@@ -519,7 +519,7 @@ describe("pincer enemies", () => {
 			expectClearCache(world);
 		}
 		expect(world.enemies.size).toBeGreaterThan(4);
-	}, 30_000);
+	});
 });
 
 describe("gunner enemies", () => {
@@ -675,8 +675,8 @@ describe("downed, revive, leaving and game over", () => {
 		addPlayer(world, "b", "B");
 		downPlayer(world, "a");
 		removePlayer(world, "b");
-		step(world, DT);
 		expect(world.phase).toBe("over");
+		expect(drainEvents(world).at(-1)).toEqual({ type: "gameOver" });
 	});
 
 	it("idles safely with no players: no waves, no game over", () => {
@@ -750,7 +750,7 @@ describe("the endless city", () => {
 		});
 		expect(player.pos.x).toBeGreaterThan(100);
 		expectPrefixSafeFor(world, "p");
-	}, 30_000);
+	});
 
 	it("keeps a word on its slot for as long as it stays in reach", () => {
 		const world = createWorld({ seed: 4, mode: "single" });

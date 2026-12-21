@@ -67,6 +67,22 @@ describe("CoopGame", () => {
 		expect(game.submit("b", submission)).toBeNull();
 	});
 
+	it("ends a paused run when the last player standing leaves it", () => {
+		const game = newGame();
+		game.join("a", "Ada");
+		game.join("b", "Bo");
+		const standing = () =>
+			game.startFor("a").snapshot.players.filter((p) => p.state === "alive");
+		for (let t = 0; t < 600 && standing().length === 2; t += DT) game.step(DT);
+		const [survivor, ...others] = standing();
+		if (!survivor || others.length > 0) throw new Error("nobody is alone");
+		game.pause(survivor.id);
+		expect(game.leave(survivor.id)).toBe(true);
+		expect(game.isOver).toBe(true);
+		expect(game.pausedBy).toBeNull();
+		expect(game.join("c", "Cy")).toBe(true);
+	});
+
 	it("cannot pause a finished run or for a stranger", () => {
 		const game = newGame();
 		game.join("a", "Ada");

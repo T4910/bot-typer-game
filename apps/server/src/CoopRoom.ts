@@ -76,7 +76,9 @@ export class CoopRoom extends Room<{ client: CoopClient }> {
 
 	override onLeave(client: CoopClient) {
 		this.stopSendingTo(client.sessionId);
-		this.game.leave(client.sessionId);
+		if (!this.game.leave(client.sessionId)) return;
+		this.sendUpdates();
+		this.announcePause();
 	}
 
 	/** The game waits while nobody is connected, so a lone player who drops comes back to the same moment. */

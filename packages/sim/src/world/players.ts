@@ -41,8 +41,19 @@ export function addPlayer(world: World, id: string, name: string): Player {
 	return player;
 }
 
-export const removePlayer = (world: World, id: string) =>
+export function removePlayer(world: World, id: string) {
 	world.players.delete(id);
+	endIfEveryoneIsDown(world);
+}
+
+export function endIfEveryoneIsDown(world: World) {
+	const players = [...world.players.values()];
+	const isOver =
+		players.length > 0 && players.every((p) => p.state === "downed");
+	if (!isOver || world.phase === "over") return;
+	world.phase = "over";
+	emit(world, { type: "gameOver" });
+}
 
 export function faceTowards(world: World, player: Player, target: Vec) {
 	player.facing = angleTo(player.pos, target);

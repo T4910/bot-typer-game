@@ -62,9 +62,13 @@ export class CoopGame {
 		return false;
 	}
 
-	leave(id: string) {
+	/** Returns whether that ended the run, because everyone left is down. */
+	leave(id: string): boolean {
+		const wasOver = this.isOver;
 		this.members.delete(id);
 		removePlayer(this.world, id);
+		if (this.isOver) this.pauser = null;
+		return this.isOver && !wasOver;
 	}
 
 	/** Begins a new run with everyone still here; does nothing while one is being played. */

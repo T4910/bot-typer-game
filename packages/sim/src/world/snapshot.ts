@@ -1,6 +1,6 @@
-import type { EnemyKind, Tier } from "../config";
+import { CONFIG, type EnemyKind, type Tier } from "../config";
 import type { ActiveWord } from "../typing";
-import type { Vec } from "../vec";
+import { dist, type Vec } from "../vec";
 import { accuracy } from "./commands";
 import { inReviveRange } from "./players";
 import type { EnemyAttack, GameMode, World } from "./state";
@@ -25,6 +25,7 @@ export interface EnemyView {
 	readonly id: string;
 	readonly kind: EnemyKind;
 	readonly tier: Tier;
+	readonly projectedBy: string | null;
 	readonly x: number;
 	readonly y: number;
 	readonly facing: number;
@@ -100,6 +101,7 @@ export function snapshot(world: World, viewerId: string): Snapshot {
 			id: e.id,
 			kind: e.kind,
 			tier: e.tier,
+			projectedBy: e.projectedBy,
 			x: e.pos.x,
 			y: e.pos.y,
 			facing: e.facing,
@@ -125,6 +127,17 @@ export function snapshot(world: World, viewerId: string): Snapshot {
 			})),
 		},
 	};
+}
+
+/** Whether the player stands in a jammer's zone, where the typed letters can't be cleared all at once. */
+export function isJammed(view: Snapshot, viewerId: string): boolean {
+	const me = view.players.find((p) => p.id === viewerId);
+	return (
+		me?.state === "alive" &&
+		view.enemies.some(
+			(e) => e.kind === "jammer" && dist(e, me) <= CONFIG.enemy.jammer.zone,
+		)
+	);
 }
 
 /** The words a player can currently type: own floor words, enemy words, and revive words in reach. */

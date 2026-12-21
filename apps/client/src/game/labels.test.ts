@@ -30,6 +30,7 @@ const view = (me: "alive" | "downed"): Snapshot => ({
 			id: "e1",
 			kind: "pincer",
 			tier: 2,
+			projectedBy: null,
 			x: 1,
 			y: 1,
 			facing: 0,

@@ -1,7 +1,7 @@
 import { CONFIG, type EnemyKind, type Tier } from "../config";
 import { type TileCoord, tileCenter } from "../map";
-import { dist, type Vec } from "../vec";
-import { spawnEnemy } from "./enemies";
+import { angleBetween, angleTo, dist, type Vec } from "../vec";
+import { removeEnemy, spawnEnemy } from "./enemies";
 import { alivePlayers, emit, type World } from "./state";
 
 const { wave: WAVE } = CONFIG;
@@ -27,10 +27,25 @@ export function spawnInterval(wave: number): number {
 	return Math.max(min, start - perWave * wave);
 }
 
+export function swarmSize(wave: number): number {
+	const { size, growsEvery, maxSize } = WAVE.swarm;
+	const grown = Math.floor((wave - WAVE.swarmShare.fromWave) / growsEvery);
+	return Math.min(maxSize, size + Math.max(0, grown));
+}
+
+const hasJammer = (world: World) =>
+	[...world.enemies.values()].some((e) => e.kind === "jammer");
+
 export function rollEnemy(world: World): { kind: EnemyKind; tier: Tier } {
 	const wave = world.wave.number;
+	const swarms = ramp(wave, WAVE.swarmShare);
+	const kindRoll = world.rng.next();
+	if (kindRoll < swarms) return { kind: "runner", tier: 1 };
+	const gunners = swarms + ramp(wave, WAVE.gunnerShare);
+	const jammers =
+		gunners + (hasJammer(world) ? 0 : ramp(wave, WAVE.jammerShare));
 	const kind =
-		world.rng.next() < ramp(wave, WAVE.gunnerShare) ? "gunner" : "pincer";
+		kindRoll < gunners ? "gunner" : kindRoll < jammers ? "jammer" : "pincer";
 	const roll = world.rng.next();
 	const tier3 = ramp(wave, WAVE.tier3);
 	const tier: Tier =
@@ -41,21 +56,27 @@ export function rollEnemy(world: World): { kind: EnemyKind; tier: Tier } {
 const distanceToPlayers = (world: World, at: Vec) =>
 	Math.min(...alivePlayers(world).map((p) => dist(p.pos, at)));
 
+function entrancesIn(
+	world: World,
+	tiles: readonly TileCoord[],
+	nearest: number,
+): Vec[] {
+	return tiles
+		.map(tileCenter)
+		.map((pos) => ({ pos, away: distanceToPlayers(world, pos) }))
+		.filter(({ away }) => away >= nearest && away <= WAVE.portalDistance.max)
+		.sort((a, b) => a.away - b.away)
+		.map(({ pos }) => pos);
+}
+
 /** The nearest portals in spawn range. Word slots stand in where there are none, and small maps use any portal. */
 function portalsInPlay(world: World): Vec[] {
-	const { min, max } = WAVE.portalDistance;
-	const within = (tiles: readonly TileCoord[], from: number) =>
-		tiles
-			.map(tileCenter)
-			.map((pos) => ({ pos, away: distanceToPlayers(world, pos) }))
-			.filter(({ away }) => away >= from && away <= max)
-			.sort((a, b) => a.away - b.away)
-			.map(({ pos }) => pos);
+	const { min } = WAVE.portalDistance;
 	const { portals, slots } = world.map;
 	const searches = [
-		() => within(portals, min),
-		() => within(slots, min),
-		() => within(portals, 0),
+		() => entrancesIn(world, portals, min),
+		() => entrancesIn(world, slots, min),
+		() => entrancesIn(world, portals, 0),
 	];
 	for (const search of searches) {
 		const found = search();
@@ -64,14 +85,47 @@ function portalsInPlay(world: World): Vec[] {
 	return [];
 }
 
-function freePortal(world: World): Vec | null {
+/** The entrances nobody is standing in, in random order. */
+function freeOf(world: World, entrances: Vec[]): Vec[] {
 	const bodies = [...world.enemies.values(), ...world.players.values()];
-	const portals = world.rng.shuffle(portalsInPlay(world));
-	return (
-		portals.find((p) =>
-			bodies.every((b) => dist(b.pos, p) >= WAVE.portalClearance),
-		) ?? null
+	return world.rng
+		.shuffle(entrances)
+		.filter((at) =>
+			bodies.every((b) => dist(b.pos, at) >= WAVE.portalClearance),
+		);
+}
+
+/** The smallest angle, as the player nearest to `entrance` sees it, between it and any of `others`. */
+function angleFrom(
+	world: World,
+	others: readonly Vec[],
+	entrance: Vec,
+): number {
+	const [player] = alivePlayers(world).sort(
+		(a, b) => dist(a.pos, entrance) - dist(b.pos, entrance),
 	);
+	if (!player) return Math.PI;
+	const side = angleTo(player.pos, entrance);
+	return Math.min(
+		Math.PI,
+		...others.map((at) => angleBetween(side, angleTo(player.pos, at))),
+	);
+}
+
+/** A swarm closes in from several sides, coming out at a word slot where no portal is on a new side. */
+function swarmEntrance(world: World): Vec | null {
+	const { sides, minAngle } = WAVE.swarm;
+	const used = world.wave.swarmEntrances;
+	const [portal] = freeOf(world, portalsInPlay(world))
+		.map((at) => ({ at, angle: angleFrom(world, used, at) }))
+		.sort((a, b) => b.angle - a.angle);
+	if (portal && (used.length >= sides || portal.angle >= minAngle))
+		return portal.at;
+	const slots = entrancesIn(world, world.map.slots, WAVE.portalDistance.min);
+	const slot = freeOf(world, slots).find(
+		(at) => angleFrom(world, used, at) >= minAngle,
+	);
+	return slot ?? portal?.at ?? null;
 }
 
 /** Enemies the players have outrun go back into the wave, to come out of a nearer portal. */
@@ -79,8 +133,10 @@ function recallStrays(world: World) {
 	for (const enemy of world.enemies.values()) {
 		if (distanceToPlayers(world, enemy.pos) <= CONFIG.enemy.recallDistance)
 			continue;
-		world.enemies.delete(enemy.id);
-		world.wave.remaining++;
+		removeEnemy(world, enemy);
+		if (enemy.projectedBy !== null) continue;
+		if (enemy.kind === "runner") world.wave.runnersDue++;
+		else world.wave.remaining++;
 	}
 }
 
@@ -94,6 +150,7 @@ export function updateWaves(world: World) {
 		wave.number > 0 &&
 		wave.nextWaveAt === null &&
 		wave.remaining === 0 &&
+		wave.runnersDue === 0 &&
 		world.enemies.size === 0;
 	if (cleared) {
 		emit(world, { type: "waveCleared", wave: wave.number });
@@ -108,17 +165,44 @@ export function updateWaves(world: World) {
 		emit(world, { type: "waveStarted", wave: wave.number });
 	}
 
-	const maxAlive = WAVE.maxAliveBase + WAVE.maxAlivePerPlayer * players;
-	if (
-		wave.remaining > 0 &&
-		world.time >= wave.nextSpawnAt &&
-		world.enemies.size < maxAlive
-	) {
-		const portal = freePortal(world);
-		if (portal === null) return;
-		const { kind, tier } = rollEnemy(world);
-		spawnEnemy(world, kind, tier, portal);
-		wave.remaining--;
-		wave.nextSpawnAt = world.time + spawnInterval(wave.number);
-	}
+	spawnNext(world);
+	spawnRunner(world);
+}
+
+function realEnemies(world: World): number {
+	let count = 0;
+	for (const { projectedBy } of world.enemies.values())
+		if (projectedBy === null) count++;
+	return count;
+}
+
+function spawnNext(world: World) {
+	const { wave } = world;
+	const maxAlive =
+		WAVE.maxAliveBase + WAVE.maxAlivePerPlayer * world.players.size;
+	const isDue = wave.remaining > 0 && world.time >= wave.nextSpawnAt;
+	if (!isDue || realEnemies(world) + wave.runnersDue >= maxAlive) return;
+	const [portal] = freeOf(world, portalsInPlay(world));
+	if (!portal) return;
+	const { kind, tier } = rollEnemy(world);
+	if (kind === "runner") startSwarm(world);
+	else spawnEnemy(world, kind, tier, portal);
+	wave.remaining--;
+	wave.nextSpawnAt = world.time + spawnInterval(wave.number);
+}
+
+export function startSwarm({ wave }: World) {
+	wave.runnersDue += swarmSize(wave.number);
+	wave.swarmEntrances = [];
+}
+
+function spawnRunner(world: World) {
+	const { wave } = world;
+	if (wave.runnersDue === 0 || world.time < wave.nextRunnerAt) return;
+	const entrance = swarmEntrance(world);
+	if (entrance === null) return;
+	spawnEnemy(world, "runner", 1, entrance);
+	wave.swarmEntrances.push(entrance);
+	wave.runnersDue--;
+	wave.nextRunnerAt = world.time + WAVE.swarm.spawnInterval;
 }

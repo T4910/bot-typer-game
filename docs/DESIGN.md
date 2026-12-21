@@ -5,7 +5,9 @@ A 3D browser typing-shooter. You control a low-poly robot by typing: floor words
 ## Core loop
 
 - The map is a grid. Floor words sit on a sparse subset of grid intersections. Typing a floor word walks your bot there.
-- Enemy robots walk toward you and damage you on contact. Each enemy has **3 words** floating above its head; each completed word fires a visible shot and removes ⅓ of its health. Words can be typed in any order.
+- Enemy robots walk toward you and damage you on contact. Pincer and gun enemies have **3 words** floating above their heads; each completed word fires a visible shot and removes ⅓ of the health. Words can be typed in any order.
+- From wave 3, tiny fast **runners** come in swarms from several sides. Each has one floor-length word, bites once and dies of it.
+- From wave 5, a **jammer** stops a few tiles away and projects a ring in which nothing clears the typed letters all at once. It also sends hologram runners with misspelt words, which can't hurt you and score nothing.
 - Gun enemies keep their distance and shoot. Bullets cannot be typed — you dodge by moving (typing a floor word) or by putting cover between you and them.
 
 ## Typing & targeting
@@ -19,7 +21,7 @@ A 3D browser typing-shooter. You control a low-poly robot by typing: floor words
   - First char matching no word: key ignored, small red flash on your bot, not kept.
   - Target dies or a teammate completes it first: your buffer clears.
 - The locked word grows and is drawn in front of every other label, with a red glow while it has wrong letters.
-- **Keys:** Space clears the buffer and the lock (no word has a space); Backspace deletes one char; Ctrl/Alt+Backspace also clears the buffer; Esc, or the button under the score, pauses at once and keeps what was typed (in multiplayer it opens a menu with a button that pauses for the whole team); Tab toggles camera. Words are letters only, so digits/F-keys stay free.
+- **Keys:** Space clears the buffer and the lock (no word has a space); Backspace deletes one char; Ctrl/Alt+Backspace also clears the buffer; neither works inside a jammer's ring; Esc, or the button under the score, pauses at once and keeps what was typed (in multiplayer it opens a menu with a button that pauses for the whole team); Tab toggles camera. Words are letters only, so digits/F-keys stay free.
 - **Menus are typed too:** every button shows its word as keycaps and can be typed by the same rules or clicked; the words on one screen all start with different letters. `name` and `code` move into the lobby's text fields, and Esc leaves them. In co-op's menu, `pause` pauses for everyone and `resume` resumes for everyone. During play only Esc and the button pause.
 - Typing accuracy feeds score (no damage penalty).
 
@@ -30,8 +32,9 @@ A 3D browser typing-shooter. You control a low-poly robot by typing: floor words
 - Rules, enforced over **all active words in the world** (not just visible):
   1. No active word is a prefix of another (blocks `cat` / `catastrophe`).
   2. Prefer first letters not already used by words near the player.
-  3. Floor and enemy pools are separate.
+  3. Floor and enemy pools are separate, except that runners take floor-length words.
   4. Co-op: checked per player against that player's floor words + all shared enemy/revive words.
+  5. No word starts like `pause` or `sticky`, which are kept for typed commands.
 - A used floor word is replaced with a new word.
 
 ## Movement & combat
@@ -59,7 +62,7 @@ A 3D browser typing-shooter. You control a low-poly robot by typing: floor words
 - **Spacious:** about 10% of cells are blocked.
 - **Single player is endless.** The sim holds a 3×3-block window that moves with the bot. Coordinates stay global; only the window changes.
 - **Co-op is bounded.** It is a fixed 2×2-block square (64×64 cells) of the same city, closed off by barriers just outside its edge. The city carries on past them as scenery, without portals or word markers.
-- Floor words sit on about one cell in every 4×4. A player has words on the slots within 14 cells, and keeps a word until it is 17 cells behind. In the endless city at least 4 words are within an 8-cell walk of any floor cell, in different directions; near the edge of the co-op map there can be as few as 2.
+- Floor words sit on about one cell in every 4×4. A player has words on the slots within 14 cells, and keeps a word until it is 17 cells behind. In the endless city at least 4 words are within an 8-cell walk of any floor cell, in different directions; near the edge of the co-op map there can be as few as 1.
 - Enemies come out of one of the 3 nearest portals that are 9 to 30 cells away. An enemy more than 31 cells from every player goes back into the wave and comes out of a nearer portal.
 
 ## Camera
@@ -75,7 +78,7 @@ A 3D browser typing-shooter. You control a low-poly robot by typing: floor words
 ### Single player
 
 - Endless waves, escalating enemy tiers and gun-enemy ratio.
-- Wave _n_ has 1 + 2 × _n_ enemies, so wave 1 has 3. They come 4.1 s apart in wave 1, and 0.4 s closer together each wave down to 0.5 s.
+- Wave _n_ has 1 + 2 × _n_ enemies, so wave 1 has 3. A swarm of runners counts as one, and may briefly take the crowd over its limit. Enemies come 4.1 s apart in wave 1, and 0.4 s closer together each wave down to 0.5 s.
 - Each enemy word scores 10 per letter, and a kill adds 50 × the enemy's tier. Both are multiplied by 0.5 + accuracy. Live WPM.
 - Accuracy is the letters of accepted words against typos. Only the browser sees typos, so co-op takes them on trust; every other part of the score is checked by the server.
 - Lose at 0 HP → results screen (WPM, accuracy, wave reached).
@@ -137,6 +140,8 @@ Tooling: TypeScript strict, Vitest (sim), Biome.
   - Player: idle, walk, fire (separate aim node), hit, death.
   - Pincer enemy: idle, walk, claw attack, hit, death.
   - Gun enemy: idle, walk, aim/fire, hit, death.
+  - Runner: idle, walk, bite, hit, death.
+  - Jammer: idle, walk, hit, death.
 - Each model gets a `/models` review page (orbit controls, clip picker) and needs **your approval** before it goes into the game. Nothing is modelled until the user sends inspiration references.
 
 ## Audio (v1)

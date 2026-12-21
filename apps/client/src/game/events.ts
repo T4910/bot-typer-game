@@ -1,6 +1,8 @@
 import type { Vec } from "@bot-typer/sim";
 import { play } from "../audio/sfx";
+import { VANISH_TIME } from "../scene/hologram";
 import { PALETTE } from "../scene/palette";
+import type { Pose } from "./interpolate";
 import { type GameRuntime, markAction, toScene } from "./runtime";
 import type { SessionEvent } from "./session";
 
@@ -15,10 +17,14 @@ export const DEATH_TIME = DEATH_CLIP_MAX + DEATH_REST;
 /** Robots that finished their death animation fall apart into debris. */
 export function settleDying(runtime: GameRuntime) {
 	for (const [id, dying] of runtime.dying) {
-		if (runtime.clock - dying.born < DEATH_TIME) continue;
+		const isHologram = dying.projectedBy !== null;
+		const lasts = isHologram ? VANISH_TIME : DEATH_TIME;
+		if (runtime.clock - dying.born < lasts) continue;
 		runtime.dying.delete(id);
+		if (isHologram) continue;
 		runtime.wrecks.push({
 			id,
+			kind: dying.kind,
 			at: toScene(dying.pose.x, dying.pose.y),
 			born: runtime.clock,
 		});
@@ -59,6 +65,9 @@ const burst = (runtime: GameRuntime, at: Vec, color: string, height = 0.5) =>
 		color,
 	});
 
+const lastPose = ({ poses }: GameRuntime, id: string, at: Vec): Pose =>
+	poses.get(id) ?? { ...at, facing: 0 };
+
 const downedBanner = ({ session, views }: GameRuntime, id: string) =>
 	id === session.playerId
 		? "Downed — hold on"
@@ -86,15 +95,26 @@ export function applyEvent(
 			burst(runtime, event.pos, PALETTE.enemyGlow);
 			runtime.dying.set(event.enemyId, {
 				kind: event.kind,
-				pose: runtime.poses.get(event.enemyId) ?? { ...event.pos, facing: 0 },
+				projectedBy: null,
+				pose: lastPose(runtime, event.enemyId, event.pos),
 				born: runtime.clock,
 			});
-			play("kill");
+			if (event.playerId !== null) play("kill");
+			return {};
+		case "hologramVanished":
+			runtime.dying.set(event.enemyId, {
+				kind: "runner",
+				projectedBy: event.projectedBy,
+				pose: lastPose(runtime, event.enemyId, event.pos),
+				born: runtime.clock,
+			});
 			return {};
 		case "enemySpawned":
-			burst(runtime, event.pos, PALETTE.portal, 0.3);
+			if (event.projectedBy === null)
+				burst(runtime, event.pos, PALETTE.portal, 0.3);
+			else markAction(runtime, event.enemyId, "appear");
 			return {};
-		case "clawStart":
+		case "strikeStart":
 			markAction(runtime, event.enemyId, "attack");
 			return {};
 		case "aimStart":

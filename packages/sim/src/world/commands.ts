@@ -127,18 +127,10 @@ function shoot(
 		from: vec(player.pos.x, player.pos.y),
 		to: target,
 	});
-	const killed = hitEnemy(world, enemy, wordId, player.pos);
-	award(player, text.length, killed ? enemy.tier : 0);
-	if (!killed) return { ok: true, kind: "shot" };
-	emit(world, {
-		type: "enemyDied",
-		enemyId: enemy.id,
-		kind: enemy.kind,
-		tier: enemy.tier,
-		pos: target,
-		playerId: player.id,
-	});
-	return { ok: true, kind: "kill" };
+	const killed = hitEnemy(world, enemy, wordId, player);
+	if (enemy.projectedBy === null)
+		award(player, text.length, killed ? enemy.tier : 0);
+	return { ok: true, kind: killed ? "kill" : "shot" };
 }
 
 function revive(world: World, player: Player, downed: Player): SubmitResult {

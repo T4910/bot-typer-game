@@ -75,15 +75,24 @@ export function LabelLayer({
 }) {
 	const groups = useStore(runtime.labels, (s) => s.groups);
 	const typing = useStore(runtime.labels, (s) => s.typing);
+	const jammed = useStore(runtime.labels, (s) => s.jammed);
 	const misses = useStore(runtime.labels, (s) => s.misses);
 	return (
 		<div className="labels">
 			{children}
 			{misses > 0 && <div key={misses} className="miss-flash" />}
-			{typing && hasErrors(typing) && (
-				<div className="clear-hint">
-					<Cap letter="Space" state="resting" /> clears
+			{jammed ? (
+				<div className="clear-hint jam-hint">
+					<Cap letter="Space" state="jammed" /> jammed
+					<Cap letter="Backspace" state="resting" /> still works
 				</div>
+			) : (
+				typing &&
+				hasErrors(typing) && (
+					<div className="clear-hint">
+						<Cap letter="Space" state="resting" /> clears
+					</div>
+				)
 			)}
 			{groups.map((group) => (
 				<Group

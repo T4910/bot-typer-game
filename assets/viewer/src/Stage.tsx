@@ -3,6 +3,7 @@ import { useFrame, useThree } from "@react-three/fiber";
 import { Bloom, EffectComposer } from "@react-three/postprocessing";
 import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
+import { Hologram, VANISH_TIME } from "./hologram";
 
 export type CamMode = "orbit" | "iso" | "top" | "chase";
 
@@ -26,6 +27,12 @@ export interface StageProps {
 	aimTest: boolean;
 	bloom: boolean;
 	markers: boolean;
+	/** Draw the model as a jammer's projection. */
+	holo: boolean;
+	/** Raised each time the vanishing effect should play. */
+	vanishId: number;
+	/** Holds the vanishing effect at this point, 0 to 1, for stills. */
+	vanishAt: number | null;
 	onInfo: (info: ModelInfo) => void;
 	onClipEnd: () => void;
 }
@@ -41,6 +48,34 @@ const TOP_PITCH = THREE.MathUtils.degToRad(55);
 
 /** Pieces shown together because the game always places them together. */
 const PIECE_PARTS: Record<string, string[]> = { portal: ["portal", "portal_swirl"] };
+
+/** Stands in for the jammer's projector lens. */
+const BEAM_SOURCE = new THREE.Vector3(-1, 0.75, -1);
+export function BeamSource({ at }: { at: THREE.Vector3 }) {
+	return (
+		<mesh position={at}>
+			<octahedronGeometry args={[0.05]} />
+			<meshBasicMaterial color={[0.8, 1.8, 3]} toneMapped={false} />
+		</mesh>
+	);
+}
+
+/** Turns `model` into a hologram while `on`; update it each frame through the returned ref. */
+export function useHologram(model: THREE.Object3D, on: boolean) {
+	const scene = useThree((s) => s.scene);
+	const ref = useRef<Hologram | null>(null);
+	useLayoutEffect(() => {
+		if (!on) return;
+		const made = new Hologram(model);
+		ref.current = made;
+		scene.add(made.group);
+		return () => {
+			ref.current = null;
+			made.dispose();
+		};
+	}, [model, on, scene]);
+	return ref;
+}
 
 const LOOPING = new Set(["idle", "walk"]);
 
@@ -65,6 +100,7 @@ export function Stage(p: StageProps) {
 	const aim = useMemo(() => model.getObjectByName("aim") ?? null, [model]);
 	const muzzle = useMemo(() => model.getObjectByName("muzzle") ?? null, [model]);
 	const target = useRef<THREE.Mesh>(null);
+	const vanishing = useRef({ id: p.vanishId, since: Number.NEGATIVE_INFINITY });
 
 	useLayoutEffect(() => {
 		let tris = 0;
@@ -87,6 +123,7 @@ export function Stage(p: StageProps) {
 			size: [s.x, s.y, s.z],
 		});
 	}, [model, animations, p.onInfo]);
+	const hologram = useHologram(model, p.holo);
 
 	useEffect(() => {
 		mixer.stopAllAction();
@@ -109,6 +146,17 @@ export function Stage(p: StageProps) {
 		mixer.update(dt);
 		if (pivot.current) pivot.current.rotation.y = THREE.MathUtils.degToRad(p.yaw);
 		const t = state.clock.elapsedTime;
+		if (hologram.current) {
+			const v = vanishing.current;
+			if (v.id !== p.vanishId) {
+				v.id = p.vanishId;
+				v.since = t;
+			}
+			const age = t - v.since;
+			const coming = 1 - (age - VANISH_TIME - 0.6) / VANISH_TIME;
+			const played = age < VANISH_TIME + 0.6 ? Math.min(1, age / VANISH_TIME) : Math.max(0, coming);
+			hologram.current.update(t, BEAM_SOURCE, p.vanishAt ?? played);
+		}
 		if (target.current) {
 			target.current.position.set(Math.sin(t * 0.8) * 2.2, 0.3 + Math.sin(t * 1.3) * 0.25, 2.5 + Math.cos(t * 0.8) * 0.8);
 			target.current.visible = p.aimTest;
@@ -150,6 +198,7 @@ export function Stage(p: StageProps) {
 			<group ref={pivot}>
 				<primitive object={model} />
 			</group>
+			{p.holo && <BeamSource at={BEAM_SOURCE} />}
 			{p.markers && <Markers aim={aim} muzzle={muzzle} />}
 			<mesh ref={target}>
 				<octahedronGeometry args={[0.08]} />

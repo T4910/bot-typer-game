@@ -27,6 +27,7 @@ function firstSnapshot(): Snapshot {
 				id: "e1",
 				kind: "pincer",
 				tier: 1,
+				projectedBy: null,
 				x,
 				y,
 				facing,

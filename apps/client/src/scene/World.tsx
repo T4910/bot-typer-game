@@ -6,6 +6,7 @@ import { CameraRig } from "./CameraRig";
 import { City } from "./City";
 import { Effects } from "./Effects";
 import { GameLoop } from "./GameLoop";
+import { JamZone } from "./JamZone";
 import { LabelProjector } from "./LabelProjector";
 import { Lighting } from "./Lighting";
 import { Robots } from "./Robots";
@@ -25,6 +26,7 @@ export function World({ runtime }: { runtime: GameRuntime }) {
 					<City />
 				</Suspense>
 				<Robots />
+				<JamZone />
 				<Effects />
 				<Suspense fallback={null}>
 					<Wreckage />

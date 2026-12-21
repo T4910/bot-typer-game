@@ -23,13 +23,19 @@ export function useKeyboard(runtime: GameRuntime) {
 				alt: event.altKey,
 				meta: event.metaKey,
 			};
-			const outcome = handleKey(runtime.input, press, runtime.words);
+			const outcome = handleKey(
+				runtime.input,
+				press,
+				runtime.words,
+				runtime.labels.getState().jammed,
+			);
 			if (!outcome.handled) return;
 			event.preventDefault();
 			runtime.input = outcome.input;
 			runtime.labels.setState({ typing: outcome.input.typing });
 
 			if (
+				outcome.jammed ||
 				outcome.typingEvents.some(
 					(e) => e.type === "miss" || e.type === "error",
 				)

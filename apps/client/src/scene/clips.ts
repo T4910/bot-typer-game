@@ -32,7 +32,7 @@ export function chooseClip(
 			? { name, once: true, startedAt: at }
 			: null;
 	const strike =
-		kind === "pincer"
+		kind === "pincer" || kind === "runner"
 			? oneShot("attack", pose.attackAt)
 			: oneShot("fire", pose.fireAt);
 	return (

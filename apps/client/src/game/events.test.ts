@@ -1,5 +1,6 @@
 import type { PlayerView } from "@bot-typer/sim";
 import { describe, expect, it } from "vitest";
+import { VANISH_TIME } from "../scene/hologram";
 import {
 	applyEvent,
 	BURST_LIFE,
@@ -85,11 +86,27 @@ describe("applyEvent", () => {
 		expect(r.wrecks.map((w) => w.at.toArray())).toEqual([[3, 0, 3]]);
 	});
 
+	it("lets a vanished hologram go without debris", () => {
+		const r = runtime();
+		applyEvent(r, {
+			type: "hologramVanished",
+			enemyId: "h1",
+			projectedBy: "e1",
+			pos: { x: 3, y: 3 },
+		});
+		settleDying(r);
+		expect(r.dying.has("h1")).toBe(true);
+		r.clock += VANISH_TIME;
+		settleDying(r);
+		expect(r.dying.size).toBe(0);
+		expect(r.wrecks).toHaveLength(0);
+	});
+
 	it("forgets the cues of robots that are gone, but not of one still dying", () => {
 		const r = runtime();
 		const at = { x: 1, y: 1 };
-		applyEvent(r, { type: "clawStart", enemyId: "outrun" });
-		applyEvent(r, { type: "clawStart", enemyId: "dying" });
+		applyEvent(r, { type: "strikeStart", enemyId: "outrun" });
+		applyEvent(r, { type: "strikeStart", enemyId: "dying" });
 		applyEvent(r, {
 			type: "enemyDied",
 			enemyId: "dying",
@@ -142,7 +159,7 @@ describe("applyEvent", () => {
 			from: { x: 0, y: 0 },
 			to: { x: 1, y: 1 },
 		});
-		r.wrecks.push({ id: "e1", at: toScene(1, 1), born: at });
+		r.wrecks.push({ id: "e1", kind: "pincer", at: toScene(1, 1), born: at });
 		r.bursts.push({ at: toScene(1, 1), born: at, color: "red" });
 		r.clock = at + LASER_LIFE + 0.01;
 		expireEffects(r);

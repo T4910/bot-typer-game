@@ -10,6 +10,7 @@ export {
 	type BulletView,
 	type EnemyView,
 	type FloorWordView,
+	isJammed,
 	type PlayerView,
 	type Snapshot,
 	snapshot,

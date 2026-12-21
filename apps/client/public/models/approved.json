@@ -1,1 +1,1 @@
-{ "approved": ["player", "enemy_pincer", "enemy_gun"] }
+{ "approved": ["player", "enemy_pincer", "enemy_gun", "enemy_runner"] }

@@ -631,7 +631,7 @@ button.icon-button:not(:disabled):is(:hover, :focus-visible) {
 	transform: scale(0.96);
 }
 
-.jammed .cap-face {
+.cap.jammed > .cap-face {
 	background: repeating-linear-gradient(
 		45deg,
 		var(--color) 0 6px,
@@ -746,6 +746,14 @@ kbd {
 .pause kbd,
 .hud kbd {
 	background: rgba(243, 227, 199, 0.2);
+}
+
+.jam-hint {
+	box-shadow: 0 0 0 2px var(--red);
+}
+
+.jam-hint .cap + .cap {
+	margin-left: 14px;
 }
 
 .results {

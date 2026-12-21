@@ -33,6 +33,8 @@ export interface InputResult {
 		readonly typos: number;
 	} | null;
 	readonly action: InputAction | null;
+	/** A jammer kept the letters from being cleared all at once. */
+	readonly jammed: boolean;
 }
 
 export const emptyInput = (): InputState => ({
@@ -49,6 +51,7 @@ const result = (
 	typingEvents: [],
 	completed: null,
 	action: null,
+	jammed: false,
 	...extra,
 });
 
@@ -64,16 +67,19 @@ export function handleKey(
 	input: InputState,
 	press: KeyPress,
 	words: readonly ActiveWord[],
+	isJammed = false,
 ): InputResult {
 	const { typing } = input;
+	const clear = () =>
+		isJammed
+			? result(input, { jammed: true })
+			: result({ ...input, typing: clearInput(typing) });
 	if (press.key === "Tab") return result(input, { action: "cycleCamera" });
-	if (press.key === " ")
-		return result({ ...input, typing: clearInput(typing) });
+	if (press.key === " ") return clear();
 	if (press.key === "Escape") return result(input, { action: "pause" });
 	if (press.key === "Backspace") {
-		const cleared = press.ctrl || press.alt || press.meta;
-		const next = cleared ? clearInput(typing) : pressBackspace(typing, words);
-		return result({ ...input, typing: next });
+		if (press.ctrl || press.alt || press.meta) return clear();
+		return result({ ...input, typing: pressBackspace(typing, words) });
 	}
 	if (press.key.length !== 1 || press.ctrl || press.meta || press.alt) {
 		return result(input, { handled: false });

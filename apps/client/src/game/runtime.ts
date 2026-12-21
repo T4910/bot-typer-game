@@ -2,6 +2,7 @@ import {
 	type ActiveWord,
 	type EnemyKind,
 	type EnemyView,
+	isJammed,
 	type PlayerView,
 	type Snapshot,
 	typableWords,
@@ -35,12 +36,15 @@ export interface Burst {
 
 export interface Wreck {
 	readonly id: string;
+	readonly kind: EnemyKind;
 	readonly at: Vector3;
 	readonly born: number;
 }
 
 export interface Dying {
 	readonly kind: EnemyKind;
+	/** The jammer behind a hologram, which vanishes instead of falling apart. */
+	readonly projectedBy: string | null;
 	readonly pose: Pose;
 	readonly born: number;
 }
@@ -49,6 +53,7 @@ export interface Actions {
 	fire?: number;
 	hit?: number;
 	attack?: number;
+	appear?: number;
 }
 
 /** Mutable per-run state read by scene components inside `useFrame`, outside React's render cycle. */
@@ -133,6 +138,9 @@ export function refreshLabels(runtime: GameRuntime) {
 	const groups = labelGroups(runtime.views.snapshot, runtime.session.playerId);
 	runtime.labelTargets = new Map(groups.map((g) => [g.key, g.target]));
 	publishGroups(runtime.labels, groups);
+	const jammed = isJammed(runtime.views.snapshot, runtime.session.playerId);
+	if (jammed !== runtime.labels.getState().jammed)
+		runtime.labels.setState({ jammed });
 }
 
 export function markAction(

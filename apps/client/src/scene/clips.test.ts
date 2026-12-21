@@ -28,6 +28,7 @@ const pose = (overrides: Partial<RobotPose> = {}): RobotPose => ({
 	fireAt: null,
 	hitAt: null,
 	attackAt: null,
+	vanish: 0,
 	...overrides,
 });
 

@@ -1,8 +1,14 @@
-import { isWalkable, tileCenter, tileOf, vec } from "@bot-typer/sim";
+import {
+	type EnemyKind,
+	isWalkable,
+	tileCenter,
+	tileOf,
+	vec,
+} from "@bot-typer/sim";
 import { useFrame } from "@react-three/fiber";
 import { CuboidCollider, Physics, RigidBody } from "@react-three/rapier";
 import { Fragment, useMemo, useRef, useState } from "react";
-import type { Group, Vector3 } from "three";
+import type { Mesh, Vector3 } from "three";
 import { WRECK_LIFE } from "../game/events";
 import { FRAME_ORDER, isFrozen, useRuntime, type Wreck } from "../game/runtime";
 import { useApp } from "../game/store";
@@ -14,6 +20,25 @@ const BLOCK_HEIGHT = 1.4;
 /** Tiles a piece can fly before it fades. */
 const SCATTER = 4;
 
+interface DebrisLook {
+	readonly scale: number;
+	readonly body: string;
+	readonly dark: string;
+}
+
+const FULL_SIZE: DebrisLook = {
+	scale: 1,
+	body: PALETTE.enemyBody,
+	dark: PALETTE.enemyDark,
+};
+
+const DEBRIS: Record<EnemyKind, DebrisLook> = {
+	pincer: FULL_SIZE,
+	gunner: FULL_SIZE,
+	jammer: FULL_SIZE,
+	runner: { scale: 0.5, body: PALETTE.runnerBody, dark: PALETTE.runnerDark },
+};
+
 interface Piece {
 	readonly size: [number, number, number];
 	readonly offset: [number, number, number];
@@ -23,6 +48,7 @@ interface Piece {
 }
 
 function piecesFor(wreck: Wreck): Piece[] {
+	const { scale, body, dark } = DEBRIS[wreck.kind];
 	let seed = [...wreck.id].reduce((h, c) => (h * 31 + c.charCodeAt(0)) | 0, 7);
 	const random = () => {
 		seed = (seed * 1664525 + 1013904223) | 0;
@@ -30,7 +56,7 @@ function piecesFor(wreck: Wreck): Piece[] {
 	};
 	return Array.from({ length: PIECES }, (_, i) => {
 		const angle = (i / PIECES) * Math.PI * 2 + random();
-		const s = 0.1 + random() * 0.18;
+		const s = (0.1 + random() * 0.18) * scale;
 		return {
 			size: [s, s * (0.5 + random()), s],
 			offset: [
@@ -44,12 +70,7 @@ function piecesFor(wreck: Wreck): Piece[] {
 				Math.sin(angle) * (1.5 + random() * 2),
 			],
 			spin: [random() * 10 - 5, random() * 10 - 5, random() * 10 - 5],
-			color:
-				i % 3 === 0
-					? PALETTE.enemyGlow
-					: i % 2
-						? PALETTE.enemyBody
-						: PALETTE.enemyDark,
+			color: i % 3 === 0 ? PALETTE.enemyGlow : i % 2 ? body : dark,
 		};
 	});
 }
@@ -57,13 +78,14 @@ function piecesFor(wreck: Wreck): Piece[] {
 function WreckPieces({ wreck }: { wreck: Wreck }) {
 	const runtime = useRuntime();
 	const pieces = useMemo(() => piecesFor(wreck), [wreck]);
-	const group = useRef<Group>(null);
+	const meshes = useRef<(Mesh | null)[]>([]);
 	useFrame(() => {
 		const left = WRECK_LIFE - (runtime.clock - wreck.born);
-		group.current?.scale.setScalar(Math.min(1, Math.max(0.001, left / FADE)));
+		const size = Math.min(1, Math.max(0.001, left / FADE));
+		for (const mesh of meshes.current) mesh?.scale.setScalar(size);
 	}, FRAME_ORDER.effects);
 	return (
-		<group ref={group}>
+		<>
 			{pieces.map((piece, i) => (
 				<RigidBody
 					// biome-ignore lint/suspicious/noArrayIndexKey: a wreck's pieces never reorder
@@ -77,7 +99,12 @@ function WreckPieces({ wreck }: { wreck: Wreck }) {
 					angularVelocity={piece.spin}
 					colliders="cuboid"
 				>
-					<mesh castShadow>
+					<mesh
+						ref={(mesh) => {
+							meshes.current[i] = mesh;
+						}}
+						castShadow
+					>
 						<boxGeometry args={piece.size} />
 						<meshStandardMaterial
 							color={piece.color}
@@ -90,7 +117,7 @@ function WreckPieces({ wreck }: { wreck: Wreck }) {
 					</mesh>
 				</RigidBody>
 			))}
-		</group>
+		</>
 	);
 }
 

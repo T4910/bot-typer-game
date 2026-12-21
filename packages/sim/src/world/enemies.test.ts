@@ -1,0 +1,309 @@
+import { describe, expect, it } from "vitest";
+import { CONFIG } from "../config";
+import { vec } from "../vec";
+import { poolWords } from "../words";
+import { spawnEnemy } from "./enemies";
+import { addPlayer } from "./players";
+import { isJammed, snapshot } from "./snapshot";
+import { drainEvents, type GameMode, type World } from "./state";
+import { step } from "./step";
+import {
+	arena,
+	DT,
+	expectPrefixSafeFor,
+	OPEN_ROWS,
+	quietWorld,
+	run,
+	submit,
+} from "./test-world";
+
+describe("shooting enemies", () => {
+	it("takes three words to kill, awarding score and a kill", () => {
+		const world = quietWorld();
+		const player = addPlayer(world, "p", "P");
+		const enemy = spawnEnemy(world, "pincer", 1, vec(10.5, 10.5));
+		const [first, second, third] = enemy.words;
+		expect(submit(world, "p", first)).toEqual({ ok: true, kind: "shot" });
+		expect(submit(world, "p", second)).toEqual({ ok: true, kind: "shot" });
+		expect(submit(world, "p", third)).toEqual({ ok: true, kind: "kill" });
+		expect(world.enemies.size).toBe(0);
+		expect(player.kills).toBe(1);
+		expect(player.score).toBeGreaterThan(0);
+		const types = drainEvents(world).map((e) => e.type);
+		expect(types.filter((t) => t === "shot")).toHaveLength(3);
+		expect(types).toContain("enemyDied");
+	});
+
+	it("keeps enemy words prefix-safe against every player's floor words", () => {
+		const world = quietWorld("coop");
+		addPlayer(world, "a", "A");
+		addPlayer(world, "b", "B");
+		for (let i = 0; i < 5; i++) spawnEnemy(world, "pincer", 2, vec(10.5, 10.5));
+		expectPrefixSafeFor(world, "a");
+		expectPrefixSafeFor(world, "b");
+	});
+
+	it("gives a shared enemy word to whoever finishes first", () => {
+		const world = quietWorld("coop");
+		addPlayer(world, "a", "A");
+		addPlayer(world, "b", "B");
+		const word = spawnEnemy(world, "pincer", 1, vec(10.5, 10.5)).words[0];
+		expect(submit(world, "a", word).ok).toBe(true);
+		expect(submit(world, "b", word)).toEqual({
+			ok: false,
+			reason: "unknown-word",
+		});
+	});
+
+	it("stuns and knocks an enemy back when hit", () => {
+		const world = quietWorld();
+		addPlayer(world, "p", "P");
+		const enemy = spawnEnemy(world, "pincer", 1, vec(8.5, 5.5));
+		submit(world, "p", enemy.words[0]);
+		expect(enemy.pos.x).toBeCloseTo(8.5 + CONFIG.enemy.knockback);
+		expect(snapshot(world, "p").enemies[0]?.stunned).toBe(true);
+	});
+
+	it("scales score with typing accuracy", () => {
+		const scoreFor = (wrong: number) => {
+			const world = quietWorld();
+			const player = addPlayer(world, "p", "P");
+			const word = spawnEnemy(world, "pincer", 1, vec(10.5, 10.5)).words[0];
+			submit(world, "p", word, wrong);
+			return player.score;
+		};
+		expect(scoreFor(0)).toBeGreaterThan(scoreFor(5));
+	});
+});
+
+describe("runner enemies", () => {
+	it("die to one short word", () => {
+		const world = quietWorld();
+		addPlayer(world, "p", "P");
+		const runner = spawnEnemy(world, "runner", 1, vec(10.5, 10.5));
+		expect(runner.words).toHaveLength(1);
+		expect(runner.words[0]?.text.length).toBeLessThanOrEqual(5);
+		expect(submit(world, "p", runner.words[0])).toEqual({
+			ok: true,
+			kind: "kill",
+		});
+	});
+
+	it("die as they bite, without scoring for anyone", () => {
+		const world = quietWorld();
+		const player = addPlayer(world, "p", "P");
+		const runner = spawnEnemy(world, "runner", 1, vec(0.5, 5.5));
+		const events = run(world, 3);
+		expect(events.filter((e) => e.type === "playerHit")).toMatchObject([
+			{ source: "bite", damage: CONFIG.enemy.runner.damage },
+		]);
+		expect(events).toContainEqual(
+			expect.objectContaining({
+				type: "enemyDied",
+				enemyId: runner.id,
+				playerId: null,
+			}),
+		);
+		expect(world.enemies.size).toBe(0);
+		expect(player).toMatchObject({ kills: 0, score: 0 });
+	});
+
+	it("live on after snapping at a player who got away", () => {
+		const world = quietWorld();
+		const player = addPlayer(world, "p", "P");
+		const runner = spawnEnemy(world, "runner", 1, vec(4.8, 5.5));
+		while (runner.attack.phase !== "windup") step(world, DT);
+		player.pos = vec(9.5, 5.5);
+		run(world, 0.2);
+		expect(player.hp).toBe(CONFIG.player.maxHp);
+		expect(world.enemies.has(runner.id)).toBe(true);
+	});
+});
+
+describe("jammer enemies", () => {
+	const { zone, standOff, maxHolograms, projectEvery } = CONFIG.enemy.jammer;
+	const hologramsIn = (world: World) =>
+		[...world.enemies.values()].filter((e) => e.projectedBy !== null);
+
+	function facingJammer(mode: GameMode = "single") {
+		const world = quietWorld(mode);
+		const player = addPlayer(world, "p", "P");
+		const jammer = spawnEnemy(world, "jammer", 1, vec(0.5, 5.5));
+		return { world, player, jammer };
+	}
+
+	it("jam whoever stands in their zone until they die", () => {
+		const { world, player, jammer } = facingJammer();
+		const jammed = () => isJammed(snapshot(world, "p"), "p");
+		player.pos = vec(jammer.pos.x + zone + 0.1, jammer.pos.y);
+		expect(jammed()).toBe(false);
+		player.pos = vec(jammer.pos.x + zone - 0.1, jammer.pos.y);
+		expect(jammed()).toBe(true);
+		for (const word of [...jammer.words]) submit(world, "p", word);
+		expect(jammed()).toBe(false);
+	});
+
+	it("stop at a distance and never hurt the player", () => {
+		const { world, player, jammer } = facingJammer();
+		run(world, 20);
+		const away = Math.hypot(
+			jammer.pos.x - player.pos.x,
+			jammer.pos.y - player.pos.y,
+		);
+		expect(away).toBeGreaterThan(standOff - 0.5);
+		expect(away).toBeLessThanOrEqual(standOff + 0.5);
+		expect(player.hp).toBe(CONFIG.player.maxHp);
+	});
+
+	it("project one hologram at a time, up to a limit", () => {
+		const { world } = facingJammer();
+		step(world, DT);
+		expect(hologramsIn(world)).toHaveLength(1);
+		run(world, projectEvery / 2);
+		for (const hologram of hologramsIn(world))
+			hologram.stunnedUntil = Number.POSITIVE_INFINITY;
+		expect(hologramsIn(world).length).toBeLessThanOrEqual(1);
+		for (let i = 0; i < 6 * projectEvery * CONFIG.tickRate; i++) {
+			step(world, DT);
+			for (const hologram of hologramsIn(world))
+				hologram.stunnedUntil = Number.POSITIVE_INFINITY;
+			expect(hologramsIn(world).length).toBeLessThanOrEqual(maxHolograms);
+		}
+		expect(hologramsIn(world)).toHaveLength(maxHolograms);
+	});
+
+	it("project nothing at a player behind a wall", () => {
+		const rows = OPEN_ROWS.map((row) => `${row.slice(0, 3)}#${row.slice(4)}`);
+		const world = quietWorld("single", {
+			...arena(rows),
+			slots: [vec(9, 9)],
+			portals: [vec(11, 11)],
+		});
+		addPlayer(world, "p", "P");
+		spawnEnemy(world, "jammer", 1, vec(0.5, 5.5));
+		run(world, 2);
+		expect(hologramsIn(world)).toEqual([]);
+	});
+
+	it("give holograms misspelt words that score nothing", () => {
+		const { world, player } = facingJammer();
+		step(world, DT);
+		const [hologram] = hologramsIn(world);
+		drainEvents(world);
+		expect(poolWords("misspelt")).toContain(hologram?.words[0]?.text);
+		expect(submit(world, "p", hologram?.words[0]).ok).toBe(true);
+		expect(player).toMatchObject({ kills: 0, score: 0 });
+		expect(drainEvents(world).map((e) => e.type)).toEqual([
+			"shot",
+			"hologramVanished",
+		]);
+	});
+
+	it("send holograms that vanish on reaching the player, without harm", () => {
+		const { world, player } = facingJammer();
+		const events = run(world, 5);
+		const types = events.map((e) => e.type);
+		expect(types).toContain("hologramVanished");
+		expect(types).not.toContain("playerHit");
+		expect(types).not.toContain("enemyDied");
+		expect(player.hp).toBe(CONFIG.player.maxHp);
+	});
+
+	it("take their holograms with them", () => {
+		const { world, jammer } = facingJammer();
+		const other = spawnEnemy(world, "runner", 1, vec(11.5, 11.5));
+		step(world, DT);
+		expect(hologramsIn(world)).toHaveLength(1);
+		for (const word of [...jammer.words]) submit(world, "p", word);
+		expect([...world.enemies.values()]).toEqual([other]);
+	});
+});
+
+describe("gunner enemies", () => {
+	it("aim for a second, then fire a bullet that hurts a player who stays put", () => {
+		const world = quietWorld();
+		const player = addPlayer(world, "p", "P");
+		spawnEnemy(world, "gunner", 1, vec(0.5, 5.5));
+		const events = run(world, 3);
+		const aim = events.findIndex((e) => e.type === "aimStart");
+		const fired = events.findIndex((e) => e.type === "fired");
+		expect(aim).toBeGreaterThanOrEqual(0);
+		expect(fired).toBeGreaterThan(aim);
+		expect(events).toContainEqual(
+			expect.objectContaining({ type: "bulletEnded", hitPlayerId: "p" }),
+		);
+		expect(player.hp).toBe(CONFIG.player.maxHp - CONFIG.bullet.damage);
+	});
+
+	it("can be dodged by moving after the aim starts", () => {
+		const world = quietWorld();
+		const player = addPlayer(world, "p", "P");
+		spawnEnemy(world, "gunner", 1, vec(0.5, 5.5));
+		while (!drainEvents(world).some((e) => e.type === "aimStart"))
+			step(world, DT);
+		submit(
+			world,
+			"p",
+			player.floorWords.find((w) => w.slot.y === 9),
+		);
+		run(world, 3);
+		expect(player.hp).toBe(CONFIG.player.maxHp);
+	});
+
+	it("cannot shoot through cover", () => {
+		const rows = [...OPEN_ROWS];
+		rows[5] = `...#${".".repeat(8)}`;
+		const world = quietWorld("single", arena(rows));
+		const player = addPlayer(world, "p", "P");
+		const gunner = spawnEnemy(world, "gunner", 1, vec(0.5, 5.5));
+		gunner.attack = { phase: "aiming", until: 0, aimAt: vec(5.5, 5.5) };
+		const events = run(world, 2);
+		expect(events).toContainEqual(
+			expect.objectContaining({ type: "bulletEnded", hitPlayerId: null }),
+		);
+		expect(player.hp).toBe(CONFIG.player.maxHp);
+	});
+
+	it("lets cover win when a bullet would clip a player just behind it", () => {
+		const rows = [...OPEN_ROWS];
+		rows[2] = "..#.........";
+		const world = quietWorld("single", arena(rows));
+		const player = addPlayer(world, "p", "P");
+		player.pos = vec(1.89, 1.626);
+		const speed = CONFIG.bullet.speed / Math.SQRT2;
+		world.bullets.set("b", {
+			id: "b",
+			ownerId: "e",
+			pos: vec(1.99, 2.14),
+			velocity: vec(speed, -speed),
+			expiresAt: 10,
+		});
+		const events = run(world, DT);
+		expect(player.hp).toBe(CONFIG.player.maxHp);
+		const ended = events.find((e) => e.type === "bulletEnded");
+		expect(ended).toMatchObject({ hitPlayerId: null });
+		expect(ended?.type === "bulletEnded" && ended.pos.x).toBeCloseTo(2);
+	});
+
+	it("never fire after being killed mid-aim", () => {
+		const world = quietWorld();
+		addPlayer(world, "p", "P");
+		const gunner = spawnEnemy(world, "gunner", 1, vec(0.5, 5.5));
+		gunner.attack = {
+			phase: "aiming",
+			until: world.time + 0.5,
+			aimAt: vec(5.5, 5.5),
+		};
+		for (const word of [...gunner.words]) submit(world, "p", word);
+		expect(run(world, 2).some((e) => e.type === "fired")).toBe(false);
+	});
+
+	it("lose their aim when shot", () => {
+		const world = quietWorld();
+		addPlayer(world, "p", "P");
+		const gunner = spawnEnemy(world, "gunner", 1, vec(0.5, 5.5));
+		gunner.attack = { phase: "aiming", until: 10, aimAt: vec(5.5, 5.5) };
+		submit(world, "p", gunner.words[0]);
+		expect(gunner.attack.phase).toBe("cooldown");
+	});
+});

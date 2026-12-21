@@ -9,6 +9,9 @@ export const PALETTE = {
 	playerGlow: "#3ee8ff",
 	enemyBody: "#a8462e",
 	enemyDark: "#5a2a1f",
+	runnerBody: "#3b86ff",
+	runnerDark: "#1d3a6e",
 	enemyGlow: "#ff3b2f",
+	jam: "#ff3b2f",
 	portal: "#a855f7",
 } as const;

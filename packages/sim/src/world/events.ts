@@ -1,7 +1,7 @@
 import type { EnemyKind, Tier } from "../config";
 import type { Vec } from "../vec";
 
-export type DamageSource = "claw" | "bullet";
+export type DamageSource = "claw" | "bite" | "bullet";
 
 export type GameEvent =
 	| {
@@ -23,14 +23,22 @@ export type GameEvent =
 			readonly kind: EnemyKind;
 			readonly tier: Tier;
 			readonly pos: Vec;
-			readonly playerId: string;
+			/** Null when the enemy died of its own attack. */
+			readonly playerId: string | null;
+	  }
+	| {
+			readonly type: "hologramVanished";
+			readonly enemyId: string;
+			readonly projectedBy: string;
+			readonly pos: Vec;
 	  }
 	| {
 			readonly type: "enemySpawned";
 			readonly enemyId: string;
+			readonly projectedBy: string | null;
 			readonly pos: Vec;
 	  }
-	| { readonly type: "clawStart"; readonly enemyId: string }
+	| { readonly type: "strikeStart"; readonly enemyId: string }
 	| {
 			readonly type: "aimStart";
 			readonly enemyId: string;

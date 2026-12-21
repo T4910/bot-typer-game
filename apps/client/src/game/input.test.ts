@@ -66,6 +66,18 @@ describe("handleKey", () => {
 		);
 	});
 
+	it("only erases one letter at a time while jammed", () => {
+		const typed = typeAll(emptyInput(), "cax").input;
+		for (const press of [key(" "), key("Backspace", { ctrl: true })]) {
+			const blocked = handleKey(typed, press, words, true);
+			expect(blocked).toMatchObject({ jammed: true, handled: true });
+			expect(blocked.input).toBe(typed);
+		}
+		const erased = handleKey(typed, key("Backspace"), words, true);
+		expect(erased.jammed).toBe(false);
+		expect(erased.input.typing.buffer).toBe("ca");
+	});
+
 	it("cycles the camera on Tab and leaves shortcuts to the browser", () => {
 		expect(handleKey(emptyInput(), key("Tab"), words).action).toBe(
 			"cycleCamera",

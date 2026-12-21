@@ -49,6 +49,8 @@ export interface Enemy {
 	readonly id: string;
 	readonly kind: EnemyKind;
 	readonly tier: Tier;
+	/** The jammer that projects this hologram; null for a real enemy. */
+	readonly projectedBy: string | null;
 	pos: Vec;
 	facing: number;
 	words: Word[];
@@ -68,6 +70,11 @@ export interface WaveState {
 	number: number;
 	remaining: number;
 	nextSpawnAt: number;
+	/** Runners of a started swarm that have yet to come out of a portal. */
+	runnersDue: number;
+	nextRunnerAt: number;
+	/** Where the latest swarm has come out so far. */
+	swarmEntrances: Vec[];
 	nextWaveAt: number | null;
 }
 
@@ -129,6 +136,9 @@ export function createWorld({ seed, mode, map: custom }: WorldOptions): World {
 			number: 0,
 			remaining: 0,
 			nextSpawnAt: 0,
+			runnersDue: 0,
+			nextRunnerAt: 0,
+			swarmEntrances: [],
 			nextWaveAt: CONFIG.wave.firstWaveDelay,
 		},
 		players: new Map(),

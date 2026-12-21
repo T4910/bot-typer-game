@@ -1,6 +1,6 @@
 # New mechanics — proposal
 
-Not built yet. Numbers are starting points for playtesting. **Open** marks a choice the user has not confirmed.
+Built so far: the reserved words, the runner and the jammer (drawn as a stand-in until its model is approved). Numbers are starting points for playtesting. **Open** marks a choice the user has not confirmed.
 
 ## Names
 
@@ -17,16 +17,17 @@ A **hologram** is a runner drawn as a projection, not a kind of its own.
 
 - One word, from the floor pool (3–5 letters). One hit kills it.
 - Speed 2.8 tiles/s. A pincer does 1.4–1.85 and the player 3.2, so you can outrun one but not ignore it.
-- 5 damage, and it dies as it bites.
-- A swarm takes one place in the wave and enters from up to three portals in different directions, 0.6 s apart. 3 runners from wave 3, 4 from wave 6, 5 from wave 9.
+- 5 damage, and it dies as it bites, for no score. If you slip away as it snaps, it misses and lives.
+- One you outrun comes back alone out of a nearer portal, not as a new swarm.
+- A swarm takes one place in the wave and enters 0.6 s apart from at least three sides, as seen by the player nearest to each entrance. Where the portals in reach are all on one side, a runner comes out at a word marker instead. A place is a swarm 15% of the time in wave 3 and 25% from wave 4. 3 runners from wave 3, 4 from wave 6, 5 from wave 9.
 - Why those sizes: the median portal is 22 tiles away, so the first runner arrives after about 8 s. A swarm of 4 takes about 7 s to clear at 40 wpm and 10 s at 25 wpm.
 
 ## Jammer
 
-- 3 words, speed 1.0. It stops about 4 tiles from you. From wave 5, one alive at a time.
+- 3 words, speed 1.0. It stops about 4 tiles from you. From wave 5, one alive at a time. A place is a jammer 5% of the time in wave 5 and 10% from wave 6.
 - **Zone:** a 5-tile circle on the ground. While you are inside, Space and Ctrl/Alt+Backspace do nothing. Plain Backspace still removes one letter. Leave the circle or kill the jammer to get them back.
 - It has no attack of its own; the zone and the holograms are the threat.
-- **Holograms:** one every 4 s, at most 3 alive. Each has a misspelt word: a real 4–5 letter word with two neighbouring letters swapped (`world` → `wrold`), never a real word itself, and never starting like any other active word.
+- **Holograms:** one every 4 s while you are in its sight within 12 tiles, at most 3 alive. They are solid like any robot. They don't count towards the wave or the limit on enemies alive. Each has a misspelt word: a real 4–5 letter word with two neighbouring letters swapped (`world` → `wrold`), never a real word itself, and never starting like any other active word.
 - Typing a hologram's word destroys it, for no score. If one reaches you it vanishes and does no damage. All of a jammer's holograms vanish when it dies.
 - The tell is the spelling first, then the look: see-through, with a thin beam of light back to its jammer.
 

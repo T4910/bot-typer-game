@@ -54,6 +54,7 @@ function Group({
 		>
 			<div className="stack">
 				{group.title && <span className="name">{group.title}</span>}
+				{group.hint && <span className="hint">{group.hint}</span>}
 				{group.words.map((word) => (
 					<WordLabel key={word.id} word={word} typing={typing} />
 				))}

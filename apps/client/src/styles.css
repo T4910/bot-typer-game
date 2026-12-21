@@ -84,6 +84,16 @@ body,
 	background: var(--panel);
 }
 
+.hint {
+	padding: 1px 6px;
+	border-radius: 4px;
+	font-size: 12px;
+	font-weight: 600;
+	color: var(--sand);
+	background: var(--panel);
+	white-space: pre;
+}
+
 .mate .word {
 	color: #052a30;
 	background: var(--cyan);
@@ -168,7 +178,7 @@ body,
 	opacity: 0.9;
 }
 
-.label.pinned :is(.word, .name) {
+.label.pinned :is(.word, .name, .hint) {
 	box-sizing: border-box;
 	max-width: 172px;
 	overflow: hidden;

@@ -1,4 +1,4 @@
-import type { Snapshot } from "@bot-typer/sim";
+import { CONFIG, type Snapshot } from "@bot-typer/sim";
 import { describe, expect, it } from "vitest";
 import { groupsSignature, labelGroups } from "./labels";
 
@@ -46,6 +46,19 @@ const view = (me: "alive" | "downed"): Snapshot => ({
 	floor: { version: 1, words: [{ id: "f1", text: "cat", x: 2, y: 2 }] },
 });
 
+const REACH = CONFIG.player.reviveRange;
+
+const withAllyAt = (x: number): Snapshot => {
+	const base = view("alive");
+	return {
+		...base,
+		players: base.players.map((p) => (p.id === "ally" ? { ...p, x } : p)),
+	};
+};
+
+const allyLabel = (snapshot: Snapshot) =>
+	labelGroups(snapshot, "me").find((g) => g.key === "mate:ally");
+
 describe("labelGroups", () => {
 	it("stacks enemy words, and names teammates above their revive word", () => {
 		const groups = labelGroups(view("alive"), "me");
@@ -65,6 +78,27 @@ describe("labelGroups", () => {
 	it("hides your floor words and your own revive word while you are down", () => {
 		const keys = labelGroups(view("downed"), "me").map((g) => g.key);
 		expect(keys).toEqual(["enemy:e1", "mate:ally"]);
+	});
+
+	it("asks you to come closer until the revive word can be typed", () => {
+		expect(allyLabel(withAllyAt(REACH + 0.1))).toMatchObject({
+			hint: "come closer to revive",
+			words: [],
+		});
+		expect(allyLabel(withAllyAt(REACH))).toMatchObject({
+			hint: null,
+			words: [{ text: "resuscitation" }],
+		});
+	});
+
+	it("offers no revive while you are down yourself", () => {
+		expect(allyLabel(view("downed"))).toMatchObject({ hint: null, words: [] });
+	});
+
+	it("changes signature when a downed teammate comes into reach", () => {
+		const far = labelGroups(withAllyAt(REACH + 0.1), "me");
+		const near = labelGroups(withAllyAt(REACH), "me");
+		expect(groupsSignature(far)).not.toBe(groupsSignature(near));
 	});
 
 	it("changes signature when a word is replaced", () => {

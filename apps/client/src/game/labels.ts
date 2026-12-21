@@ -1,9 +1,11 @@
-import type {
-	ActiveWord,
-	Snapshot,
-	Tier,
-	TypingState,
-	Vec,
+import {
+	type ActiveWord,
+	inReviveRange,
+	type PlayerView,
+	type Snapshot,
+	type Tier,
+	type TypingState,
+	type Vec,
 } from "@bot-typer/sim";
 import { createStore, type StoreApi } from "zustand/vanilla";
 
@@ -16,6 +18,7 @@ export interface LabelGroup {
 	readonly key: string;
 	readonly kind: LabelKind;
 	readonly title: string | null;
+	readonly hint: string | null;
 	readonly words: readonly ActiveWord[];
 	readonly tier: Tier | null;
 	readonly target: LabelTarget;
@@ -25,15 +28,29 @@ export const floorKey = (wordId: string) => `floor:${wordId}`;
 export const enemyKey = (enemyId: string) => `enemy:${enemyId}`;
 export const mateKey = (playerId: string) => `mate:${playerId}`;
 
-/** Floor words are each their own group, an enemy's words stack above it, and a teammate has a name and any revive word. */
+/** Floor words are each their own group, an enemy's words stack above it, and a teammate has a name plus a revive word once you are close enough to type it. */
 export function labelGroups(view: Snapshot, viewerId: string): LabelGroup[] {
 	const me = view.players.find((p) => p.id === viewerId);
+	const mate = (p: PlayerView): LabelGroup => {
+		const canHelp = p.reviveWord !== null && me?.state === "alive";
+		const inRange = canHelp && inReviveRange(p, me);
+		return {
+			key: mateKey(p.id),
+			kind: "mate",
+			title: p.name,
+			hint: canHelp && !inRange ? "come closer to revive" : null,
+			words: p.reviveWord && inRange ? [p.reviveWord] : [],
+			tier: null,
+			target: { robotId: p.id },
+		};
+	};
 	const floor = me?.state === "alive" ? view.floor.words : [];
 	return [
 		...floor.map((w) => ({
 			key: floorKey(w.id),
 			kind: "floor" as const,
 			title: null,
+			hint: null,
 			words: [{ id: w.id, text: w.text }],
 			tier: null,
 			target: { tile: { x: w.x, y: w.y } },
@@ -42,25 +59,19 @@ export function labelGroups(view: Snapshot, viewerId: string): LabelGroup[] {
 			key: enemyKey(e.id),
 			kind: "enemy" as const,
 			title: null,
+			hint: null,
 			words: e.words,
 			tier: e.tier,
 			target: { robotId: e.id },
 		})),
-		...view.players
-			.filter((p) => p.id !== viewerId)
-			.map((p) => ({
-				key: mateKey(p.id),
-				kind: "mate" as const,
-				title: p.name,
-				words: p.reviveWord ? [p.reviveWord] : [],
-				tier: null,
-				target: { robotId: p.id },
-			})),
+		...view.players.filter((p) => p.id !== viewerId).map(mate),
 	];
 }
 
 export const groupsSignature = (groups: readonly LabelGroup[]) =>
-	groups.map((g) => `${g.key}=${g.words.map((w) => w.id).join("+")}`).join("|");
+	groups
+		.map((g) => `${g.key}=${g.hint ?? g.words.map((w) => w.id).join("+")}`)
+		.join("|");
 
 export interface LabelState {
 	readonly groups: readonly LabelGroup[];

@@ -1,0 +1,184 @@
+import {
+	type ActiveWord,
+	type EnemyKind,
+	type EnemyView,
+	type PlayerView,
+	type Snapshot,
+	typableWords,
+} from "@bot-typer/sim";
+import { createContext, useContext } from "react";
+import { Vector3 } from "three";
+import { emptyInput, type InputState } from "./input";
+import { type Pose, poses } from "./interpolate";
+import {
+	createLabelStore,
+	type LabelStore,
+	type LabelTarget,
+	labelGroups,
+	publishGroups,
+} from "./labels";
+import type { Frame, GameSession } from "./session";
+import type { Screen } from "./store";
+
+export interface Laser {
+	readonly shooterId: string;
+	readonly from: Vector3;
+	readonly to: Vector3;
+	readonly born: number;
+}
+
+export interface Burst {
+	readonly at: Vector3;
+	readonly born: number;
+	readonly color: string;
+}
+
+export interface Wreck {
+	readonly id: string;
+	readonly at: Vector3;
+	readonly born: number;
+}
+
+export interface Dying {
+	readonly kind: EnemyKind;
+	readonly pose: Pose;
+	readonly born: number;
+}
+
+export interface Actions {
+	fire?: number;
+	hit?: number;
+	attack?: number;
+}
+
+/** Mutable per-run state read by scene components inside `useFrame`, outside React's render cycle. */
+export interface GameRuntime {
+	readonly id: number;
+	readonly session: GameSession;
+	input: InputState;
+	frame: Frame;
+	poses: Map<string, Pose>;
+	views: Views;
+	words: readonly ActiveWord[];
+	clock: number;
+	shakeUntil: number;
+	/** Where each robot's label floats, and where each player's blaster points from. */
+	readonly anchors: Map<string, Vector3>;
+	readonly muzzles: Map<string, Vector3>;
+	readonly actions: Map<string, Actions>;
+	readonly lasers: Laser[];
+	readonly bursts: Burst[];
+	readonly wrecks: Wreck[];
+	/** Destroyed enemies still playing their death before they become debris. */
+	readonly dying: Map<string, Dying>;
+	readonly labels: LabelStore;
+	labelTargets: ReadonlyMap<string, LabelTarget>;
+	readonly labelElements: Map<string, HTMLElement>;
+}
+
+export interface Views {
+	readonly snapshot: Snapshot;
+	readonly players: ReadonlyMap<string, PlayerView>;
+	readonly enemies: ReadonlyMap<string, EnemyView>;
+	/** Enemies whose position changed over the last tick. */
+	readonly walking: ReadonlySet<string>;
+}
+
+const STILL = 1e-4;
+
+export function indexViews({ prev, curr }: Frame): Views {
+	const before = new Map(prev.enemies.map((e) => [e.id, e]));
+	const walking = curr.enemies.filter((e) => {
+		const last = before.get(e.id);
+		return !!last && Math.hypot(e.x - last.x, e.y - last.y) > STILL;
+	});
+	return {
+		snapshot: curr,
+		players: new Map(curr.players.map((p) => [p.id, p])),
+		enemies: new Map(curr.enemies.map((e) => [e.id, e])),
+		walking: new Set(walking.map((e) => e.id)),
+	};
+}
+
+let runs = 0;
+
+export function createRuntime(session: GameSession): GameRuntime {
+	const frame = session.frame();
+	const runtime: GameRuntime = {
+		id: ++runs,
+		session,
+		input: emptyInput(),
+		frame,
+		poses: poses(frame),
+		views: indexViews(frame),
+		words: typableWords(frame.curr, session.playerId),
+		clock: 0,
+		shakeUntil: 0,
+		anchors: new Map(),
+		muzzles: new Map(),
+		actions: new Map(),
+		lasers: [],
+		bursts: [],
+		wrecks: [],
+		dying: new Map(),
+		labels: createLabelStore(),
+		labelTargets: new Map(),
+		labelElements: new Map(),
+	};
+	refreshLabels(runtime);
+	return runtime;
+}
+
+export function refreshLabels(runtime: GameRuntime) {
+	const groups = labelGroups(runtime.views.snapshot, runtime.session.playerId);
+	runtime.labelTargets = new Map(groups.map((g) => [g.key, g.target]));
+	publishGroups(runtime.labels, groups);
+}
+
+export function markAction(
+	runtime: GameRuntime,
+	id: string,
+	action: keyof Actions,
+) {
+	const actions = runtime.actions.get(id) ?? {};
+	actions[action] = runtime.clock;
+	runtime.actions.set(id, actions);
+}
+
+/** Forgets the cues of robots that have left the game, such as outrun enemies. */
+export function pruneActions({ actions, views, dying }: GameRuntime) {
+	for (const id of actions.keys()) {
+		if (!views.players.has(id) && !views.enemies.has(id) && !dying.has(id))
+			actions.delete(id);
+	}
+}
+
+/** `useFrame` priorities, run in ascending order each frame; all stay below the composer's render pass. */
+export const FRAME_ORDER = {
+	simulate: -50,
+	place: -40,
+	animate: -30,
+	effects: -25,
+	camera: -20,
+	fade: -15,
+	project: -10,
+} as const;
+
+/** The menu stops a game only if its session can pause; a finished game always stands still. */
+export const isFrozen = (session: GameSession, screen: Screen) =>
+	screen === "over" || (screen === "paused" && session.pausable);
+
+export const RuntimeContext = createContext<GameRuntime | null>(null);
+
+export function useRuntime(): GameRuntime {
+	const runtime = useContext(RuntimeContext);
+	if (!runtime) throw new Error("useRuntime outside a running game");
+	return runtime;
+}
+
+/** Sim (x, y) on the ground plane → three.js (x, height, y). */
+export const toScene = (x: number, y: number, height = 0) =>
+	new Vector3(x, height, y);
+
+/** Sim facing (radians in the x/y plane) → model yaw for models that face +Z. */
+export const yawOf = (facing: number) => Math.PI / 2 - facing;

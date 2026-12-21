@@ -1,0 +1,53 @@
+import { useEffect } from "react";
+import { play } from "../audio/sfx";
+import { signalMiss } from "./events";
+import { handleKey } from "./input";
+import type { GameRuntime } from "./runtime";
+import { useApp } from "./store";
+
+/** Routes keystrokes into the typing state while a run is on screen. */
+export function useKeyboard(runtime: GameRuntime) {
+	useEffect(() => {
+		const onKey = (event: KeyboardEvent) => {
+			const app = useApp.getState();
+			if (app.screen === "paused" && event.key === "Escape") {
+				event.preventDefault();
+				app.resume();
+				return;
+			}
+			if (app.screen !== "playing") return;
+			const press = {
+				key: event.key,
+				ctrl: event.ctrlKey,
+				alt: event.altKey,
+				meta: event.metaKey,
+			};
+			const outcome = handleKey(runtime.input, press, runtime.words);
+			if (!outcome.handled) return;
+			event.preventDefault();
+			runtime.input = outcome.input;
+			runtime.labels.setState({ typing: outcome.input.typing });
+
+			if (
+				outcome.typingEvents.some(
+					(e) => e.type === "miss" || e.type === "error",
+				)
+			)
+				signalMiss(runtime);
+			else if (press.key.length === 1) play("key");
+
+			if (outcome.completed) {
+				const { word, keystrokes } = outcome.completed;
+				runtime.session.submit({
+					wordId: word.id,
+					text: word.text,
+					keystrokes,
+				});
+			}
+			if (outcome.action === "pause") app.pause();
+			if (outcome.action === "cycleCamera") app.cycleCamera();
+		};
+		window.addEventListener("keydown", onKey);
+		return () => window.removeEventListener("keydown", onKey);
+	}, [runtime]);
+}

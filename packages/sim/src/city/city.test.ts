@@ -7,6 +7,7 @@ import { CHUNK, cityChunk } from "./chunk";
 import { boundedCity, endlessCity } from "./map";
 
 const SEEDS = [1, 2, 3, 42, 1337, 98765];
+const SPARSE_SEED = 21;
 const SHORT_WALK = 8;
 const TILE_CENTER_TO_CORNER = Math.SQRT1_2;
 
@@ -84,7 +85,7 @@ describe.each(SEEDS)("the city with seed %i", (seed) => {
 	});
 });
 
-describe.each([...SEEDS, 21])("the co-op city with seed %i", (seed) => {
+describe.each([...SEEDS, SPARSE_SEED])("the co-op city with seed %i", (seed) => {
 	it("has a word close enough to revive a teammate from, wherever they fall", () => {
 		const map = boundedCity(seed);
 		const reach = CONFIG.player.reviveRange - TILE_CENTER_TO_CORNER;

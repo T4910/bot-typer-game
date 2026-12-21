@@ -1,0 +1,165 @@
+import { describe, expect, it } from "vitest";
+import { CONFIG } from "../config";
+import { vec } from "../vec";
+import { spawnEnemy } from "./enemies";
+import { addPlayer } from "./players";
+import { snapshot } from "./snapshot";
+import { drainEvents } from "./state";
+import { step } from "./step";
+import {
+	arena,
+	DT,
+	expectPrefixSafeFor,
+	OPEN_ROWS,
+	quietWorld,
+	run,
+	submit,
+} from "./test-world";
+
+describe("shooting enemies", () => {
+	it("takes three words to kill, awarding score and a kill", () => {
+		const world = quietWorld();
+		const player = addPlayer(world, "p", "P");
+		const enemy = spawnEnemy(world, "pincer", 1, vec(10.5, 10.5));
+		const [first, second, third] = enemy.words;
+		expect(submit(world, "p", first)).toEqual({ ok: true, kind: "shot" });
+		expect(submit(world, "p", second)).toEqual({ ok: true, kind: "shot" });
+		expect(submit(world, "p", third)).toEqual({ ok: true, kind: "kill" });
+		expect(world.enemies.size).toBe(0);
+		expect(player.kills).toBe(1);
+		expect(player.score).toBeGreaterThan(0);
+		const types = drainEvents(world).map((e) => e.type);
+		expect(types.filter((t) => t === "shot")).toHaveLength(3);
+		expect(types).toContain("enemyDied");
+	});
+
+	it("keeps enemy words prefix-safe against every player's floor words", () => {
+		const world = quietWorld("coop");
+		addPlayer(world, "a", "A");
+		addPlayer(world, "b", "B");
+		for (let i = 0; i < 5; i++) spawnEnemy(world, "pincer", 2, vec(10.5, 10.5));
+		expectPrefixSafeFor(world, "a");
+		expectPrefixSafeFor(world, "b");
+	});
+
+	it("gives a shared enemy word to whoever finishes first", () => {
+		const world = quietWorld("coop");
+		addPlayer(world, "a", "A");
+		addPlayer(world, "b", "B");
+		const word = spawnEnemy(world, "pincer", 1, vec(10.5, 10.5)).words[0];
+		expect(submit(world, "a", word).ok).toBe(true);
+		expect(submit(world, "b", word)).toEqual({
+			ok: false,
+			reason: "unknown-word",
+		});
+	});
+
+	it("stuns and knocks an enemy back when hit", () => {
+		const world = quietWorld();
+		addPlayer(world, "p", "P");
+		const enemy = spawnEnemy(world, "pincer", 1, vec(8.5, 5.5));
+		submit(world, "p", enemy.words[0]);
+		expect(enemy.pos.x).toBeCloseTo(8.5 + CONFIG.enemy.knockback);
+		expect(snapshot(world, "p").enemies[0]?.stunned).toBe(true);
+	});
+
+	it("scales score with typing accuracy", () => {
+		const scoreFor = (wrong: number) => {
+			const world = quietWorld();
+			const player = addPlayer(world, "p", "P");
+			const word = spawnEnemy(world, "pincer", 1, vec(10.5, 10.5)).words[0];
+			submit(world, "p", word, wrong);
+			return player.score;
+		};
+		expect(scoreFor(0)).toBeGreaterThan(scoreFor(5));
+	});
+});
+
+describe("gunner enemies", () => {
+	it("aim for a second, then fire a bullet that hurts a player who stays put", () => {
+		const world = quietWorld();
+		const player = addPlayer(world, "p", "P");
+		spawnEnemy(world, "gunner", 1, vec(0.5, 5.5));
+		const events = run(world, 3);
+		const aim = events.findIndex((e) => e.type === "aimStart");
+		const fired = events.findIndex((e) => e.type === "fired");
+		expect(aim).toBeGreaterThanOrEqual(0);
+		expect(fired).toBeGreaterThan(aim);
+		expect(events).toContainEqual(
+			expect.objectContaining({ type: "bulletEnded", hitPlayerId: "p" }),
+		);
+		expect(player.hp).toBe(CONFIG.player.maxHp - CONFIG.bullet.damage);
+	});
+
+	it("can be dodged by moving after the aim starts", () => {
+		const world = quietWorld();
+		const player = addPlayer(world, "p", "P");
+		spawnEnemy(world, "gunner", 1, vec(0.5, 5.5));
+		while (!drainEvents(world).some((e) => e.type === "aimStart"))
+			step(world, DT);
+		submit(
+			world,
+			"p",
+			player.floorWords.find((w) => w.slot.y === 9),
+		);
+		run(world, 3);
+		expect(player.hp).toBe(CONFIG.player.maxHp);
+	});
+
+	it("cannot shoot through cover", () => {
+		const rows = [...OPEN_ROWS];
+		rows[5] = `...#${".".repeat(8)}`;
+		const world = quietWorld("single", arena(rows));
+		const player = addPlayer(world, "p", "P");
+		const gunner = spawnEnemy(world, "gunner", 1, vec(0.5, 5.5));
+		gunner.attack = { phase: "aiming", until: 0, aimAt: vec(5.5, 5.5) };
+		const events = run(world, 2);
+		expect(events).toContainEqual(
+			expect.objectContaining({ type: "bulletEnded", hitPlayerId: null }),
+		);
+		expect(player.hp).toBe(CONFIG.player.maxHp);
+	});
+
+	it("lets cover win when a bullet would clip a player just behind it", () => {
+		const rows = [...OPEN_ROWS];
+		rows[2] = "..#.........";
+		const world = quietWorld("single", arena(rows));
+		const player = addPlayer(world, "p", "P");
+		player.pos = vec(1.89, 1.626);
+		const speed = CONFIG.bullet.speed / Math.SQRT2;
+		world.bullets.set("b", {
+			id: "b",
+			ownerId: "e",
+			pos: vec(1.99, 2.14),
+			velocity: vec(speed, -speed),
+			expiresAt: 10,
+		});
+		const events = run(world, DT);
+		expect(player.hp).toBe(CONFIG.player.maxHp);
+		const ended = events.find((e) => e.type === "bulletEnded");
+		expect(ended).toMatchObject({ hitPlayerId: null });
+		expect(ended?.type === "bulletEnded" && ended.pos.x).toBeCloseTo(2);
+	});
+
+	it("never fire after being killed mid-aim", () => {
+		const world = quietWorld();
+		addPlayer(world, "p", "P");
+		const gunner = spawnEnemy(world, "gunner", 1, vec(0.5, 5.5));
+		gunner.attack = {
+			phase: "aiming",
+			until: world.time + 0.5,
+			aimAt: vec(5.5, 5.5),
+		};
+		for (const word of [...gunner.words]) submit(world, "p", word);
+		expect(run(world, 2).some((e) => e.type === "fired")).toBe(false);
+	});
+
+	it("lose their aim when shot", () => {
+		const world = quietWorld();
+		addPlayer(world, "p", "P");
+		const gunner = spawnEnemy(world, "gunner", 1, vec(0.5, 5.5));
+		gunner.attack = { phase: "aiming", until: 10, aimAt: vec(5.5, 5.5) };
+		submit(world, "p", gunner.words[0]);
+		expect(gunner.attack.phase).toBe("cooldown");
+	});
+});

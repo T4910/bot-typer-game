@@ -41,6 +41,11 @@ A **hologram** is a runner drawn as a projection, not a kind of its own.
 - **Death:** it falls, lies still, and opens 1.55 s after the last word. 4 pincers and 1 gunner jump out around it, all tier 1 and stunned for 1.5 s so you can react.
 - The wave is not cleared until those five are dead. They ignore the limit on enemies alive.
 - 40% of titans keep following you for as long as they can find a way to you, about 45 tiles on foot. Any other you outrun, or one that loses your trail, comes back from a nearer portal with all its words.
+- If no portal near you has room for a titan coming back, the enemies behind it come out first and it waits.
+
+## Trails
+
+- With 5 or more enemies out, any more than 13 tiles from every player and behind all of them goes back into the wave, followers included. It comes out again, as it was, through the portal most nearly in front of you.
 
 ## Sticky
 

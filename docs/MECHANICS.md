@@ -25,7 +25,7 @@ A **hologram** is a runner drawn as a projection, not a kind of its own.
 
 ## Jammer
 
-- 3 words, speed 1.0. It stops about 4 tiles from you. From wave 3, one alive at a time. A place is a jammer 5% of the time in wave 3 and 10% from wave 4. 40% of jammers keep following you for as long as they can find a way to you, about 45 tiles on foot. Any other you outrun, or one that loses your trail, comes back as a jammer from a nearer portal.
+- 3 words, speed 1.0. It stops about 4 tiles from you. From wave 3, one alive at a time. A place is a jammer 8% of the time in wave 3, 16% in wave 4 and 20% from wave 5. 40% of jammers keep following you for as long as they can find a way to you, about 45 tiles on foot. Any other you outrun, or one that loses your trail, comes back as a jammer from a nearer portal.
 - **Zone:** a circle on the ground that reaches 15 tiles, which is most of the screen, so killing the jammer is the usual way out. While you are inside, Space and Ctrl/Alt+Backspace do nothing. Plain Backspace still removes one letter. Leaving the circle also gets them back.
 - It has no attack of its own; the zone and the holograms are the threat.
 - **Holograms:** one every 4 s while you are in its sight within 12 tiles, at most 3 alive. They are solid like any robot. They don't count towards the wave or the limit on enemies alive. Each has a misspelt word: a real 4–5 letter word with two neighbouring letters swapped (`world` → `wrold`), never a real word itself, and never starting like any other active word.
@@ -34,7 +34,7 @@ A **hologram** is a runner drawn as a projection, not a kind of its own.
 
 ## Titan
 
-- 5 long words (tier 3), speed 0.8. It takes the last place in wave 7 and every third wave after that. Shots don't push it back.
+- 5 long words (tier 3), speed 0.8. It takes the last place in wave 5 and every other wave after that. Shots don't push it back.
 - **Far from you (3–14 tiles)** it uses only its gun: 1 s of aiming, then a bullet for 15, about every 3.5 s. It keeps walking all the while.
 - **Near you** it only slams its body on the ground: a ring 3 tiles from its middle fills for 0.8 s, then everyone still inside takes 25. It needs another second to get up. Finishing a word interrupts the slam, as with any enemy.
 - It is 3 tiles wide. It steps over cars and planters but needs a gap that wide between buildings, so a narrow alley keeps it out; its gun still reaches whoever is 3 tiles or more away.
@@ -45,7 +45,9 @@ A **hologram** is a runner drawn as a projection, not a kind of its own.
 
 ## Trails
 
-- With 5 or more enemies out or waiting to come back, one left more than 13 tiles behind every player, while they all run away from it, for 1.5 s goes back into the wave, followers included. It comes out again, runners too, through a portal ahead of where you run (or one you walk right up to), with only the words it had left; until one is free, new enemies come out first. Nothing moves while a player stands still or types, or when no portal lies ahead. Ahead means where you run, not where a shot turns you.
+- With 5 or more enemies out or waiting to come back, one left more than 13 tiles behind every player, while they all run away from it, for 1.5 s goes back into the wave, followers included. It comes out again, runners too, through a portal ahead of where you run (or one you walk right up to), with only the words it had left; until one is free, new enemies come out first. Nothing moves while a player stands still or types, or when no portal lies ahead. Ahead means where you run, not where a shot turns you, and the last tile before you stop still counts as running.
+- Each enemy of a trail moved ahead sends a runner after you, up to 6 a wave.
+- While you run, new enemies come out of the nearest portals ahead of you, picked at random, if any are free.
 
 ## Sticky
 

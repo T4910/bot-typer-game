@@ -4,10 +4,10 @@ import { firstCircleHit, pointAlong } from "../sweep";
 import { type Vec, vec } from "../vec";
 import { damagePlayer } from "./players";
 import {
-	alivePlayers,
 	type Bullet,
 	type Enemy,
 	emit,
+	exposedPlayers,
 	newId,
 	type Player,
 	type World,
@@ -37,7 +37,7 @@ interface PlayerHit {
 function firstPlayerHit(world: World, from: Vec, to: Vec): PlayerHit | null {
 	const reach = CONFIG.player.radius + CONFIG.bullet.radius;
 	let first: PlayerHit | null = null;
-	for (const player of alivePlayers(world)) {
+	for (const player of exposedPlayers(world)) {
 		const t = firstCircleHit(from, to, player.pos, reach);
 		if (t !== null && (first === null || t < first.t)) first = { player, t };
 	}

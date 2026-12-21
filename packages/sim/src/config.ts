@@ -109,6 +109,16 @@ export const CONFIG = {
 		},
 	},
 
+	sticky: {
+		wavesPerCharge: 3,
+		maxHp: 40,
+		nearEnemies: 3,
+		nearRange: 5,
+		blastRadius: 12,
+		coopTimeLimit: 12,
+		pushShare: 0.01,
+	},
+
 	bullet: {
 		speed: 6,
 		radius: 0.1,

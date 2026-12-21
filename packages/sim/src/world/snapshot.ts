@@ -1,9 +1,15 @@
 import { CONFIG, type EnemyKind, type Tier } from "../config";
 import type { ActiveWord } from "../typing";
 import { dist, type Vec } from "../vec";
-import { accuracy } from "./commands";
 import { inReviveRange } from "./players";
-import type { EnemyAttack, GameMode, World } from "./state";
+import { accuracy } from "./score";
+import {
+	type EnemyAttack,
+	type GameMode,
+	isTypingSentence,
+	type Player,
+	type World,
+} from "./state";
 
 export interface PlayerView {
 	readonly id: string;
@@ -14,6 +20,8 @@ export interface PlayerView {
 	readonly moving: boolean;
 	readonly hp: number;
 	readonly state: "alive" | "downed";
+	/** Typing a sticky sentence: out of the enemies' reach, and going nowhere. */
+	readonly stuck: boolean;
 	readonly reviveWord: ActiveWord | null;
 	readonly score: number;
 	readonly kills: number;
@@ -50,6 +58,18 @@ export interface FloorWordView {
 	readonly y: number;
 }
 
+export interface StickyView {
+	readonly charges: number;
+	/** The word that starts the move, while it can be used. */
+	readonly offer: ActiveWord | null;
+	readonly sentence: SentenceView | null;
+}
+
+export interface SentenceView extends ActiveWord {
+	/** In seconds; null when there is no limit. */
+	readonly timeLeft: number | null;
+}
+
 export interface Snapshot {
 	readonly time: number;
 	readonly mode: GameMode;
@@ -62,12 +82,27 @@ export interface Snapshot {
 		readonly version: number;
 		readonly words: readonly FloorWordView[];
 	};
+	readonly sticky: StickyView;
 }
 
 const SECONDS_PER_MINUTE = 60;
 const LETTERS_PER_WORD = 5;
 
-/** Everything one player is allowed to see. Floor words are private to their owner. */
+const NO_STICKY: StickyView = { charges: 0, offer: null, sentence: null };
+
+function stickyView(
+	{ time }: World,
+	{ stickyCharges: charges, sticky }: Player,
+): StickyView {
+	if (sticky.phase === "idle") return { ...NO_STICKY, charges };
+	const word = { id: sticky.word.id, text: sticky.word.text };
+	if (sticky.phase === "offered") return { ...NO_STICKY, charges, offer: word };
+	const { endsAt } = sticky;
+	const timeLeft = endsAt === null ? null : Math.max(0, endsAt - time);
+	return { ...NO_STICKY, charges, sentence: { ...word, timeLeft } };
+}
+
+/** Everything one player is allowed to see. Floor words and the sticky move are private to their owner. */
 export function snapshot(world: World, viewerId: string): Snapshot {
 	const viewer = world.players.get(viewerId);
 	return {
@@ -81,9 +116,10 @@ export function snapshot(world: World, viewerId: string): Snapshot {
 			x: p.pos.x,
 			y: p.pos.y,
 			facing: p.facing,
-			moving: p.path.length > 0,
+			moving: p.path.length > 0 && !isTypingSentence(p),
 			hp: p.hp,
 			state: p.state,
+			stuck: isTypingSentence(p),
 			reviveWord: p.reviveWord && {
 				id: p.reviveWord.id,
 				text: p.reviveWord.text,
@@ -126,6 +162,7 @@ export function snapshot(world: World, viewerId: string): Snapshot {
 				y: w.slot.y,
 			})),
 		},
+		sticky: viewer ? stickyView(world, viewer) : NO_STICKY,
 	};
 }
 
@@ -134,16 +171,19 @@ export function isJammed(view: Snapshot, viewerId: string): boolean {
 	const me = view.players.find((p) => p.id === viewerId);
 	return (
 		me?.state === "alive" &&
+		!me.stuck &&
 		view.enemies.some(
 			(e) => e.kind === "jammer" && dist(e, me) <= CONFIG.enemy.jammer.zone,
 		)
 	);
 }
 
-/** The words a player can currently type: own floor words, enemy words, and revive words in reach. */
+/** The words a player can currently type: a sticky sentence and nothing else, or own floor words, enemy words, revive words in reach and the sticky move. */
 export function typableWords(view: Snapshot, viewerId: string): ActiveWord[] {
 	const me = view.players.find((p) => p.id === viewerId);
 	if (me?.state !== "alive" || view.phase !== "playing") return [];
+	const { offer, sentence } = view.sticky;
+	if (sentence) return [{ id: sentence.id, text: sentence.text }];
 	const revives = view.players.flatMap((p) =>
 		p.reviveWord && inReviveRange(p, me) ? [p.reviveWord] : [],
 	);
@@ -151,5 +191,10 @@ export function typableWords(view: Snapshot, viewerId: string): ActiveWord[] {
 		...view.floor.words.map(({ id, text }) => ({ id, text })),
 		...view.enemies.flatMap((e) => e.words),
 		...revives,
+		...(offer ? [offer] : []),
 	];
 }
+
+/** Playing alone, everything waits while the sticky sentence is typed. */
+export const isStandingStill = ({ mode, sticky }: Snapshot) =>
+	mode === "single" && sticky.sentence !== null;

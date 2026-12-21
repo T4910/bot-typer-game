@@ -3,6 +3,7 @@ import { type TileCoord, tileCenter } from "../map";
 import { vec } from "../vec";
 import { hitEnemy } from "./enemies";
 import { faceTowards, inReviveRange, revivePlayer, routeTo } from "./players";
+import { award } from "./score";
 import {
 	type Enemy,
 	emit,
@@ -11,6 +12,7 @@ import {
 	type Word,
 	type World,
 } from "./state";
+import { advanceSticky } from "./sticky";
 import { pickFloorWord } from "./vocabulary";
 
 export interface WordSubmission {
@@ -31,7 +33,10 @@ export type RejectReason =
 	| "too-fast";
 
 export type SubmitResult =
-	| { readonly ok: true; readonly kind: "move" | "shot" | "kill" | "revive" }
+	| {
+			readonly ok: true;
+			readonly kind: "move" | "shot" | "kill" | "revive" | "sticky";
+	  }
 	| { readonly ok: false; readonly reason: RejectReason };
 
 const reject = (reason: RejectReason): SubmitResult => ({ ok: false, reason });
@@ -53,7 +58,22 @@ export function submitWord(
 	}
 	player.lastSeq = submission.seq;
 
+	const { sticky } = player;
+	if (sticky.phase !== "idle" && matches(sticky.word, submission))
+		return typeSticky(world, player, submission);
+	if (sticky.phase === "sentence") return reject("unknown-word");
 	return resolve(world, player, submission);
+}
+
+/** Leaves the player's speed and accuracy alone, as the world may stand still meanwhile. */
+function typeSticky(
+	world: World,
+	player: Player,
+	{ text }: WordSubmission,
+): SubmitResult {
+	if (!spendLetters(world, player, text.length)) return reject("too-fast");
+	advanceSticky(world, player);
+	return { ok: true, kind: "sticky" };
 }
 
 function resolve(
@@ -142,23 +162,4 @@ function recordTyping(player: Player, { text, typos }: WordSubmission) {
 	const { maxTyposPerWord } = CONFIG.input;
 	player.lettersTyped += text.length;
 	player.typos += Math.min(maxTyposPerWord, Math.max(0, Math.floor(typos)));
-}
-
-export function accuracy({
-	lettersTyped,
-	typos,
-}: Pick<Player, "lettersTyped" | "typos">): number {
-	const total = lettersTyped + typos;
-	return total === 0 ? 1 : lettersTyped / total;
-}
-
-function award(player: Player, letters: number, killedTier: number) {
-	const multiplier = CONFIG.score.baseMultiplier + accuracy(player);
-	player.score += Math.round(letters * CONFIG.score.perLetter * multiplier);
-	if (killedTier > 0) {
-		player.kills++;
-		player.score += Math.round(
-			killedTier * CONFIG.score.killBonusPerTier * multiplier,
-		);
-	}
 }

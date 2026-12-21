@@ -104,7 +104,8 @@ export function pressKey(
 ): TypingResult {
 	const key = rawKey.toLowerCase();
 	const isLetter = key.length === 1 && key >= "a" && key <= "z";
-	if (!isLetter || words.length === 0) return { state, events: [] };
+	const isGap = key === " " && words.some((w) => w.text.includes(" "));
+	if (!(isLetter || isGap) || words.length === 0) return { state, events: [] };
 
 	const wrongKey = (): TypingResult => ({
 		state: {

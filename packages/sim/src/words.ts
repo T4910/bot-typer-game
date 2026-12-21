@@ -1,4 +1,5 @@
 import MISSPELT_WORDS from "./data/misspelt.json" with { type: "json" };
+import SENTENCES from "./data/sentences.json" with { type: "json" };
 import ALL_WORDS from "./data/words.json" with { type: "json" };
 import type { Rng } from "./rng";
 
@@ -13,8 +14,10 @@ const LENGTHS: Record<RealPool, readonly [number, number]> = {
 	revive: [10, 16],
 };
 
+export const STICKY_WORD = "sticky";
+
 /** Typed as commands during play, so no other word may start like one. */
-export const RESERVED_WORDS: readonly string[] = ["pause", "sticky"];
+export const RESERVED_WORDS: readonly string[] = ["pause", STICKY_WORD];
 
 export const prefixConflict = (a: string, b: string) =>
 	a.startsWith(b) || b.startsWith(a);
@@ -38,6 +41,11 @@ const POOLS: Record<WordPool, readonly string[]> = {
 };
 
 export const poolWords = (pool: WordPool) => POOLS[pool];
+
+export const STICKY_SENTENCES: readonly string[] = SENTENCES;
+
+export const pickSentence = (rng: Rng) =>
+	STICKY_SENTENCES[Math.floor(STICKY_SENTENCES.length * rng.next())] as string;
 
 export interface PickOptions {
 	/** Every word the new word must not be a prefix of, or prefixed by. */

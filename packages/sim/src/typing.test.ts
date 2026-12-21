@@ -101,6 +101,15 @@ describe("pressKey", () => {
 		expect(type("C A").state.buffer).toBe("ca");
 	});
 
+	it("takes a space only where a sentence can be typed", () => {
+		const sentence = { id: "s", text: "go on" };
+		const { state, events } = type("go on", emptyTyping(), [sentence]);
+		expect(events.at(-1)).toEqual({ type: "complete", wordId: "s" });
+		expect(state.buffer).toBe("");
+		const early = type("g ", emptyTyping(), [sentence]).state;
+		expect(early).toMatchObject({ buffer: "g ", accepted: 1 });
+	});
+
 	it("only feeds a locked word, even if a new word with the same prefix appears", () => {
 		const locked = type("wa", emptyTyping(), [water]).state;
 		expect(locked.lockedId).toBe(water.id);

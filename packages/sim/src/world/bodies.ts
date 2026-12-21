@@ -3,7 +3,7 @@ import { isInside, isWalkable, tileAt, tileCenter, tileOf } from "../map";
 import { distanceField } from "../path";
 import type { Vec } from "../vec";
 import { type Ground, groundFor } from "./ground";
-import { alivePlayers, type World } from "./state";
+import { alivePlayers, isTypingSentence, type World } from "./state";
 
 export const enemyRadius = (kind: EnemyKind) => CONFIG.enemy[kind].radius;
 
@@ -110,7 +110,9 @@ function collectBodies(world: World): Body[] {
 			pos: p.pos,
 			radius: CONFIG.player.radius,
 			ground: groundFor(world.map, "player"),
-			pushShare: CONFIG.player.pushShare,
+			pushShare: isTypingSentence(p)
+				? CONFIG.sticky.pushShare
+				: CONFIG.player.pushShare,
 		})),
 	];
 }

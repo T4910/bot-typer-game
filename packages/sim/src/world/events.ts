@@ -73,6 +73,13 @@ export type GameEvent =
 			readonly playerId: string;
 			readonly by: string;
 	  }
+	| { readonly type: "stickyStarted"; readonly playerId: string }
+	| { readonly type: "stickyFailed"; readonly playerId: string }
+	| {
+			readonly type: "stickyBlast";
+			readonly playerId: string;
+			readonly pos: Vec;
+	  }
 	| { readonly type: "waveStarted"; readonly wave: number }
 	| { readonly type: "waveCleared"; readonly wave: number }
 	| { readonly type: "gameOver" };

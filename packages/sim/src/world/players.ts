@@ -5,7 +5,8 @@ import { angleTo, dist, type Vec, vec } from "../vec";
 import { moveTowards, pushAway, resolveWalls } from "./bodies";
 import type { DamageSource } from "./events";
 import { groundFor } from "./ground";
-import { emit, type Player, type World } from "./state";
+import { emit, isTypingSentence, type Player, type World } from "./state";
+import { chargesIn } from "./sticky";
 import { pickSharedWords, refreshFloorWords } from "./vocabulary";
 
 const ARRIVAL_EPSILON = 1e-6;
@@ -36,6 +37,8 @@ export function addPlayer(world: World, id: string, name: string): Player {
 		lastSeq: 0,
 		letterBudget: CONFIG.input.burstLetters,
 		letterBudgetAt: world.time,
+		stickyCharges: chargesIn(world.wave.number),
+		sticky: { phase: "idle" },
 	};
 	world.players.set(id, player);
 	refreshFloorWords(world, player);
@@ -63,7 +66,7 @@ export function faceTowards(world: World, player: Player, target: Vec) {
 
 export function updatePlayers(world: World, dt: number) {
 	for (const player of world.players.values()) {
-		if (player.state !== "alive") continue;
+		if (player.state !== "alive" || isTypingSentence(player)) continue;
 		walk(world, player, dt);
 		regenerate(world, player, dt);
 		refreshFloorWords(world, player);

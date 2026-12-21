@@ -17,9 +17,9 @@ import type { DamageSource } from "./events";
 import { groundFor } from "./ground";
 import { damagePlayer } from "./players";
 import {
-	alivePlayers,
 	type Enemy,
 	emit,
+	exposedPlayers,
 	newId,
 	type Player,
 	type World,
@@ -161,7 +161,7 @@ function groundNear(map: GameMap, t: TileCoord): TileCoord[] {
 }
 
 function chaseField(world: World, map: GameMap): Float64Array {
-	const players = alivePlayers(world).map((p) => tileOf(p.pos));
+	const players = exposedPlayers(world).map((p) => tileOf(p.pos));
 	const key = players
 		.map((t) => tileIndex(map, t))
 		.sort()
@@ -177,7 +177,7 @@ function chaseField(world: World, map: GameMap): Float64Array {
 function nearestPlayer(world: World, from: Vec): Player | null {
 	let nearest: Player | null = null;
 	let best = Number.POSITIVE_INFINITY;
-	for (const player of alivePlayers(world)) {
+	for (const player of exposedPlayers(world)) {
 		const d = dist(player.pos, from);
 		if (d < best) {
 			best = d;
@@ -203,15 +203,23 @@ const BEHAVIOURS: Record<EnemyKind, Behaviour> = {
 };
 
 export function updateEnemies(world: World, dt: number) {
-	if (alivePlayers(world).length === 0) return;
 	for (const enemy of world.enemies.values()) {
 		const target = nearestPlayer(world, enemy.pos);
-		if (target === null) continue;
+		if (target === null) {
+			standDown(enemy);
+			continue;
+		}
 		if (enemy.attack.phase === "cooldown" && world.time >= enemy.attack.until) {
 			enemy.attack = { phase: "ready" };
 		}
 		BEHAVIOURS[enemy.kind](world, enemy, target, dt);
 	}
+}
+
+function standDown(enemy: Enemy) {
+	const { phase } = enemy.attack;
+	if (phase === "windup" || phase === "aiming")
+		enemy.attack = { phase: "ready" };
 }
 
 function advance(world: World, enemy: Enemy, towards: Vec, dt: number) {
@@ -325,7 +333,7 @@ function strike(
 	target: Player,
 ): "hit" | "miss" {
 	const { damage, playerKnockback, hitReach, hitsEveryone } = config;
-	const aimedAt = hitsEveryone ? alivePlayers(world) : [target];
+	const aimedAt = hitsEveryone ? exposedPlayers(world) : [target];
 	const struck = aimedAt.filter((p) => gapTo(enemy, p) <= hitReach);
 	for (const player of struck)
 		damagePlayer(world, player, damage, source, enemy.pos, playerKnockback);

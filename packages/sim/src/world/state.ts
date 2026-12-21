@@ -16,6 +16,16 @@ export interface FloorWord extends Word {
 	readonly slot: TileCoord;
 }
 
+/** How far a player has got with the sticky move, and what to type to go on. */
+export type Sticky =
+	| { readonly phase: "idle" }
+	| { readonly phase: "offered"; readonly word: Word }
+	| {
+			readonly phase: "sentence";
+			readonly word: Word;
+			readonly endsAt: number | null;
+	  };
+
 export interface Player {
 	readonly id: string;
 	readonly name: string;
@@ -37,6 +47,8 @@ export interface Player {
 	lastSeq: number;
 	letterBudget: number;
 	letterBudgetAt: number;
+	stickyCharges: number;
+	sticky: Sticky;
 }
 
 export type EnemyAttack =
@@ -185,3 +197,10 @@ export function drainEvents(world: World): GameEvent[] {
 
 export const alivePlayers = (world: World) =>
 	[...world.players.values()].filter((p) => p.state === "alive");
+
+export const isTypingSentence = ({ sticky }: Player) =>
+	sticky.phase === "sentence";
+
+/** Everyone the enemies can hunt and hurt: a player typing a sticky sentence is left alone. */
+export const exposedPlayers = (world: World) =>
+	alivePlayers(world).filter((p) => !isTypingSentence(p));

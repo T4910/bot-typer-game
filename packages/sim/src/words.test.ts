@@ -1,10 +1,12 @@
 import { describe, expect, it } from "vitest";
+import { CONFIG } from "./config";
 import { createRng } from "./rng";
 import {
 	pickWord,
 	poolWords,
 	prefixConflict,
 	RESERVED_WORDS,
+	STICKY_SENTENCES,
 	type WordPool,
 } from "./words";
 
@@ -50,6 +52,22 @@ describe("misspelt words", () => {
 		);
 		expect(strays).toEqual([]);
 		expect(poolWords("misspelt")).toContain("wrold");
+	});
+});
+
+describe("sticky sentences", () => {
+	it("are 25-35 letters long, lowercase words with single spaces, and all different", () => {
+		expect(new Set(STICKY_SENTENCES).size).toBe(STICKY_SENTENCES.length);
+		for (const sentence of STICKY_SENTENCES) {
+			expect(sentence).toMatch(/^[a-z]+( [a-z]+)+$/);
+			expect(sentence.length).toBeGreaterThanOrEqual(25);
+			expect(sentence.length).toBeLessThanOrEqual(35);
+		}
+	});
+
+	it("can be typed at any speed, as their budget is not refilled while the world stands still", () => {
+		const longest = Math.max(...STICKY_SENTENCES.map((s) => s.length));
+		expect(longest).toBeLessThanOrEqual(CONFIG.input.burstLetters);
 	});
 });
 

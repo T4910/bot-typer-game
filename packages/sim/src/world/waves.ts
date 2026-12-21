@@ -4,6 +4,7 @@ import { angleBetween, angleTo, dist, type Vec } from "../vec";
 import { removeEnemy, spawnEnemy } from "./enemies";
 import { groundFor } from "./ground";
 import { alivePlayers, emit, type World } from "./state";
+import { chargesIn } from "./sticky";
 
 const { wave: WAVE } = CONFIG;
 
@@ -189,6 +190,8 @@ export function updateWaves(world: World) {
 		wave.titanDue = hasTitan(wave.number);
 		wave.nextSpawnAt = world.time;
 		wave.nextWaveAt = null;
+		for (const player of world.players.values())
+			player.stickyCharges = chargesIn(wave.number);
 		emit(world, { type: "waveStarted", wave: wave.number });
 	}
 

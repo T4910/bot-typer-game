@@ -11,8 +11,11 @@ export {
 	type EnemyView,
 	type FloorWordView,
 	isJammed,
+	isStandingStill,
 	type PlayerView,
+	type SentenceView,
 	type Snapshot,
+	type StickyView,
 	snapshot,
 	typableWords,
 } from "./snapshot";

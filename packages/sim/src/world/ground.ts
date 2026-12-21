@@ -9,7 +9,7 @@ export interface Ground {
 }
 
 /** Tiles a titan covers on each side of the one its centre is in. */
-const TITAN_OVERHANG = 1;
+const TITAN_OVERHANG = Math.floor(CONFIG.enemy.titan.radius);
 const titanMaps = new WeakMap<GameMap, GameMap>();
 
 function hasRoomForTitan(map: GameMap, index: number): boolean {

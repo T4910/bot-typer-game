@@ -52,9 +52,16 @@ function portalsInPlay(world: World): Vec[] {
 			.sort((a, b) => a.away - b.away)
 			.map(({ pos }) => pos);
 	const { portals, slots } = world.map;
-	const options = [within(portals, min), within(slots, min)];
-	const inPlay = options.find((o) => o.length > 0) ?? within(portals, 0);
-	return inPlay.slice(0, WAVE.portalChoices);
+	const searches = [
+		() => within(portals, min),
+		() => within(slots, min),
+		() => within(portals, 0),
+	];
+	for (const search of searches) {
+		const found = search();
+		if (found.length > 0) return found.slice(0, WAVE.portalChoices);
+	}
+	return [];
 }
 
 function freePortal(world: World): Vec | null {

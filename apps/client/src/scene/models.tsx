@@ -76,7 +76,7 @@ export function GlbRobot({
 		[kind, model],
 	);
 	const hologram = useHologram(model, beamFrom !== null);
-	const lens = useMemo(() => new Vector3(), []);
+	const lens = useRef<Vector3 | null>(null);
 	const playing = useRef<PlayingClip | null>(null);
 	const lastClock = useRef<number | null>(null);
 	const anchor = useMemo(() => new Vector3(), []);
@@ -123,9 +123,12 @@ export function GlbRobot({
 			onAnchor(head.getWorldPosition(anchor).setY(anchor.y + LABEL_ABOVE_HEAD));
 		if (muzzle) onMuzzle(muzzle.getWorldPosition(anchor));
 		if (hologram.current) {
-			const source = beamFrom?.();
-			if (source) lens.copy(source);
-			hologram.current.update(current.clock, lens, current.vanish);
+			lens.current = beamFrom?.() ?? lens.current;
+			hologram.current.update(
+				current.clock,
+				lens.current ?? anchor,
+				current.vanish,
+			);
 		}
 	}, FRAME_ORDER.animate);
 

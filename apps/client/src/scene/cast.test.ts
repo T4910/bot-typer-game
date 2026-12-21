@@ -56,6 +56,7 @@ describe("robotPose", () => {
 		});
 		expect(robotPose(runtime, "e1")).toMatchObject({
 			downed: true,
+			vanish: 0,
 			damage: 1,
 			moving: false,
 		});
@@ -135,7 +136,7 @@ describe("robotPose", () => {
 		expect(robotPose(runtime, "e1").damage).toBe(0);
 	});
 
-	it("fades a hologram in, and out again while it keeps moving", () => {
+	it("fades a hologram in, and out again without a death", () => {
 		const runtime = testRuntime();
 		applyEvent(runtime, {
 			type: "enemySpawned",

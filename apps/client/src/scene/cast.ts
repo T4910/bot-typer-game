@@ -22,8 +22,9 @@ function damageOf({ kind, words }: EnemyView): number {
 
 /** Holograms appear by running the vanishing effect backwards. */
 function vanishOf({ clock, dying, actions }: GameRuntime, id: string): number {
-	const goneAt = dying.get(id)?.born;
-	if (goneAt !== undefined) return Math.min(1, (clock - goneAt) / VANISH_TIME);
+	const end = dying.get(id);
+	if (end?.projectedBy === null) return 0;
+	if (end) return Math.min(1, (clock - end.born) / VANISH_TIME);
 	const appearedAt = actions.get(id)?.appear;
 	if (appearedAt === undefined) return 0;
 	return Math.max(0, 1 - (clock - appearedAt) / VANISH_TIME);

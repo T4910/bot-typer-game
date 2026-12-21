@@ -23,24 +23,32 @@ const POOL_BY_TIER: Record<Tier, WordPool> = {
 	3: "tier3",
 };
 
-const wordPool = (kind: EnemyKind, tier: Tier): WordPool =>
-	kind === "runner" ? "floor" : POOL_BY_TIER[tier];
+function wordPool(
+	kind: EnemyKind,
+	tier: Tier,
+	projectedBy: string | null,
+): WordPool {
+	if (projectedBy !== null) return "misspelt";
+	return kind === "runner" ? "floor" : POOL_BY_TIER[tier];
+}
 
 export function spawnEnemy(
 	world: World,
 	kind: EnemyKind,
 	tier: Tier,
 	pos: Vec,
+	projectedBy: string | null = null,
 ): Enemy {
 	const enemy: Enemy = {
 		id: newId(world, "e"),
 		kind,
 		tier,
+		projectedBy,
 		pos: vec(pos.x, pos.y),
 		facing: 0,
 		words: pickSharedWords(
 			world,
-			wordPool(kind, tier),
+			wordPool(kind, tier, projectedBy),
 			CONFIG.enemy[kind].words,
 		),
 		stunnedUntil: 0,
@@ -50,13 +58,33 @@ export function spawnEnemy(
 	emit(world, {
 		type: "enemySpawned",
 		enemyId: enemy.id,
+		projectedBy,
 		pos: vec(pos.x, pos.y),
 	});
 	return enemy;
 }
 
-export function destroyEnemy(world: World, enemy: Enemy, by: Player | null) {
+/** Takes an enemy out of the world, along with any holograms it projects. */
+export function removeEnemy(world: World, enemy: Enemy) {
 	world.enemies.delete(enemy.id);
+	if (enemy.projectedBy !== null) {
+		emit(world, {
+			type: "hologramVanished",
+			enemyId: enemy.id,
+			projectedBy: enemy.projectedBy,
+			pos: vec(enemy.pos.x, enemy.pos.y),
+		});
+	}
+	for (const hologram of hologramsOf(world, enemy))
+		removeEnemy(world, hologram);
+}
+
+const hologramsOf = (world: World, jammer: Enemy) =>
+	[...world.enemies.values()].filter((e) => e.projectedBy === jammer.id);
+
+export function destroyEnemy(world: World, enemy: Enemy, by: Player | null) {
+	removeEnemy(world, enemy);
+	if (enemy.projectedBy !== null) return;
 	emit(world, {
 		type: "enemyDied",
 		enemyId: enemy.id,
@@ -132,6 +160,7 @@ const BEHAVIOURS: Record<EnemyKind, Behaviour> = {
 	pincer: updatePincer,
 	gunner: updateGunner,
 	runner: updateRunner,
+	jammer: updateJammer,
 };
 
 export function updateEnemies(world: World, dt: number) {
@@ -187,6 +216,10 @@ function updateRunner(
 	dt: number,
 ) {
 	const config = CONFIG.enemy.runner;
+	if (enemy.projectedBy !== null && gapTo(enemy, target) <= config.reach) {
+		removeEnemy(world, enemy);
+		return;
+	}
 	const hasBitten = chaseAndStrike(
 		world,
 		enemy,
@@ -197,6 +230,36 @@ function updateRunner(
 		dt,
 	);
 	if (hasBitten) destroyEnemy(world, enemy, null);
+}
+
+const gapTo = (enemy: Enemy, target: Player) =>
+	dist(enemy.pos, target.pos) - enemyRadius(enemy.kind) - CONFIG.player.radius;
+
+function updateJammer(
+	world: World,
+	enemy: Enemy,
+	target: Player,
+	field: Float64Array,
+	dt: number,
+) {
+	const { standOff, projectRange, projectEvery, maxHolograms } =
+		CONFIG.enemy.jammer;
+	const range = dist(enemy.pos, target.pos);
+	const inSight = hasLineOfSight(world.map, enemy.pos, target.pos);
+	if (range > standOff || !inSight)
+		followField(world, enemy, field, "towards", dt);
+	else enemy.facing = angleTo(enemy.pos, target.pos);
+
+	const canProject =
+		range <= projectRange &&
+		enemy.attack.phase === "ready" &&
+		world.time >= enemy.stunnedUntil &&
+		hologramsOf(world, enemy).length < maxHolograms;
+	if (!canProject) return;
+	enemy.attack = { phase: "cooldown", until: world.time + projectEvery };
+	const at = vec(enemy.pos.x, enemy.pos.y);
+	moveTowards(at, target.pos, enemyRadius("jammer") + enemyRadius("runner"));
+	spawnEnemy(world, "runner", 1, at, enemy.id);
 }
 
 type Melee = (typeof CONFIG.enemy)["pincer" | "runner"];
@@ -211,8 +274,7 @@ function chaseAndStrike(
 	field: Float64Array,
 	dt: number,
 ): boolean {
-	const gap =
-		dist(enemy.pos, target.pos) - config.radius - CONFIG.player.radius;
+	const gap = gapTo(enemy, target);
 
 	if (enemy.attack.phase === "windup") {
 		if (world.time < enemy.attack.until) return false;

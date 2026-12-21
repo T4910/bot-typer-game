@@ -1,10 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { CONFIG } from "../config";
 import { vec } from "../vec";
+import { poolWords } from "../words";
 import { spawnEnemy } from "./enemies";
 import { addPlayer } from "./players";
-import { snapshot } from "./snapshot";
-import { drainEvents } from "./state";
+import { isJammed, snapshot } from "./snapshot";
+import { drainEvents, type GameMode, type World } from "./state";
 import { step } from "./step";
 import {
 	arena,
@@ -116,6 +117,92 @@ describe("runner enemies", () => {
 		run(world, 0.2);
 		expect(player.hp).toBe(CONFIG.player.maxHp);
 		expect(world.enemies.has(runner.id)).toBe(true);
+	});
+});
+
+describe("jammer enemies", () => {
+	const { zone, standOff, maxHolograms, projectEvery } = CONFIG.enemy.jammer;
+	const hologramsIn = (world: World) =>
+		[...world.enemies.values()].filter((e) => e.projectedBy !== null);
+
+	function facingJammer(mode: GameMode = "single") {
+		const world = quietWorld(mode);
+		const player = addPlayer(world, "p", "P");
+		const jammer = spawnEnemy(world, "jammer", 1, vec(0.5, 5.5));
+		return { world, player, jammer };
+	}
+
+	it("jam whoever stands in their zone until they die", () => {
+		const { world, player, jammer } = facingJammer();
+		const jammed = () => isJammed(snapshot(world, "p"), "p");
+		player.pos = vec(jammer.pos.x + zone + 0.1, jammer.pos.y);
+		expect(jammed()).toBe(false);
+		player.pos = vec(jammer.pos.x + zone - 0.1, jammer.pos.y);
+		expect(jammed()).toBe(true);
+		for (const word of [...jammer.words]) submit(world, "p", word);
+		expect(jammed()).toBe(false);
+	});
+
+	it("stop at a distance and never hurt the player", () => {
+		const { world, player, jammer } = facingJammer();
+		run(world, 20);
+		const away = Math.hypot(
+			jammer.pos.x - player.pos.x,
+			jammer.pos.y - player.pos.y,
+		);
+		expect(away).toBeGreaterThan(standOff - 0.5);
+		expect(away).toBeLessThanOrEqual(standOff + 0.5);
+		expect(player.hp).toBe(CONFIG.player.maxHp);
+	});
+
+	it("project one hologram at a time, up to a limit", () => {
+		const { world } = facingJammer();
+		step(world, DT);
+		expect(hologramsIn(world)).toHaveLength(1);
+		run(world, projectEvery / 2);
+		for (const hologram of hologramsIn(world))
+			hologram.stunnedUntil = Number.POSITIVE_INFINITY;
+		expect(hologramsIn(world).length).toBeLessThanOrEqual(1);
+		for (let i = 0; i < 6 * projectEvery * CONFIG.tickRate; i++) {
+			step(world, DT);
+			for (const hologram of hologramsIn(world))
+				hologram.stunnedUntil = Number.POSITIVE_INFINITY;
+			expect(hologramsIn(world).length).toBeLessThanOrEqual(maxHolograms);
+		}
+		expect(hologramsIn(world)).toHaveLength(maxHolograms);
+	});
+
+	it("give holograms misspelt words that score nothing", () => {
+		const { world, player } = facingJammer();
+		step(world, DT);
+		const [hologram] = hologramsIn(world);
+		drainEvents(world);
+		expect(poolWords("misspelt")).toContain(hologram?.words[0]?.text);
+		expect(submit(world, "p", hologram?.words[0]).ok).toBe(true);
+		expect(player).toMatchObject({ kills: 0, score: 0 });
+		expect(drainEvents(world).map((e) => e.type)).toEqual([
+			"shot",
+			"hologramVanished",
+		]);
+	});
+
+	it("send holograms that vanish on reaching the player, without harm", () => {
+		const { world, player } = facingJammer();
+		const events = run(world, 5);
+		const types = events.map((e) => e.type);
+		expect(types).toContain("hologramVanished");
+		expect(types).not.toContain("playerHit");
+		expect(types).not.toContain("enemyDied");
+		expect(player.hp).toBe(CONFIG.player.maxHp);
+	});
+
+	it("take their holograms with them", () => {
+		const { world, jammer } = facingJammer();
+		const other = spawnEnemy(world, "runner", 1, vec(11.5, 11.5));
+		step(world, DT);
+		expect(hologramsIn(world)).toHaveLength(1);
+		for (const word of [...jammer.words]) submit(world, "p", word);
+		expect([...world.enemies.values()]).toEqual([other]);
 	});
 });
 

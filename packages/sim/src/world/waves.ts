@@ -1,7 +1,7 @@
 import { CONFIG, type EnemyKind, type Tier } from "../config";
 import { type TileCoord, tileCenter } from "../map";
 import { angleBetween, angleTo, dist, type Vec } from "../vec";
-import { spawnEnemy } from "./enemies";
+import { removeEnemy, spawnEnemy } from "./enemies";
 import { alivePlayers, emit, type World } from "./state";
 
 const { wave: WAVE } = CONFIG;
@@ -33,13 +33,19 @@ export function swarmSize(wave: number): number {
 	return Math.min(maxSize, size + Math.max(0, grown));
 }
 
+const hasJammer = (world: World) =>
+	[...world.enemies.values()].some((e) => e.kind === "jammer");
+
 export function rollEnemy(world: World): { kind: EnemyKind; tier: Tier } {
 	const wave = world.wave.number;
 	const swarms = ramp(wave, WAVE.swarmShare);
 	const kindRoll = world.rng.next();
 	if (kindRoll < swarms) return { kind: "runner", tier: 1 };
+	const gunners = swarms + ramp(wave, WAVE.gunnerShare);
+	const jammers =
+		gunners + (hasJammer(world) ? 0 : ramp(wave, WAVE.jammerShare));
 	const kind =
-		kindRoll < swarms + ramp(wave, WAVE.gunnerShare) ? "gunner" : "pincer";
+		kindRoll < gunners ? "gunner" : kindRoll < jammers ? "jammer" : "pincer";
 	const roll = world.rng.next();
 	const tier3 = ramp(wave, WAVE.tier3);
 	const tier: Tier =
@@ -127,7 +133,8 @@ function recallStrays(world: World) {
 	for (const enemy of world.enemies.values()) {
 		if (distanceToPlayers(world, enemy.pos) <= CONFIG.enemy.recallDistance)
 			continue;
-		world.enemies.delete(enemy.id);
+		removeEnemy(world, enemy);
+		if (enemy.projectedBy !== null) continue;
 		if (enemy.kind === "runner") world.wave.runnersDue++;
 		else world.wave.remaining++;
 	}
@@ -167,7 +174,10 @@ function spawnNext(world: World) {
 	const maxAlive =
 		WAVE.maxAliveBase + WAVE.maxAlivePerPlayer * world.players.size;
 	const isDue = wave.remaining > 0 && world.time >= wave.nextSpawnAt;
-	if (!isDue || world.enemies.size + wave.runnersDue >= maxAlive) return;
+	const real = [...world.enemies.values()].filter(
+		(e) => e.projectedBy === null,
+	);
+	if (!isDue || real.length + wave.runnersDue >= maxAlive) return;
 	const [portal] = freeOf(world, portalsInPlay(world));
 	if (!portal) return;
 	const { kind, tier } = rollEnemy(world);

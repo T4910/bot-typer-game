@@ -27,8 +27,15 @@ export type GameEvent =
 			readonly playerId: string | null;
 	  }
 	| {
+			readonly type: "hologramVanished";
+			readonly enemyId: string;
+			readonly projectedBy: string;
+			readonly pos: Vec;
+	  }
+	| {
 			readonly type: "enemySpawned";
 			readonly enemyId: string;
+			readonly projectedBy: string | null;
 			readonly pos: Vec;
 	  }
 	| { readonly type: "strikeStart"; readonly enemyId: string }

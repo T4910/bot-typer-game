@@ -49,6 +49,8 @@ export interface Enemy {
 	readonly id: string;
 	readonly kind: EnemyKind;
 	readonly tier: Tier;
+	/** The jammer that projects this hologram; null for a real enemy. */
+	readonly projectedBy: string | null;
 	pos: Vec;
 	facing: number;
 	words: Word[];

@@ -53,6 +53,17 @@ export const CONFIG = {
 			cooldown: 3.0,
 			interruptedCooldown: 1.0,
 		},
+		jammer: {
+			words: 3,
+			radius: 0.42,
+			speed: { 1: 1.0, 2: 1.0, 3: 1.0 },
+			standOff: 4,
+			zone: 5,
+			projectRange: 12,
+			projectEvery: 4,
+			maxHolograms: 3,
+			interruptedCooldown: 0,
+		},
 		runner: {
 			words: 1,
 			radius: 0.25,
@@ -93,6 +104,7 @@ export const CONFIG = {
 			sides: 3,
 			minAngle: Math.PI / 3,
 		},
+		jammerShare: { fromWave: 5, perWave: 0.05, max: 0.1 },
 		tier2: { fromWave: 3, perWave: 0.15, max: 0.6 },
 		tier3: { fromWave: 5, perWave: 0.06, max: 0.3 },
 		portalClearance: 0.9,
@@ -114,4 +126,4 @@ export const CONFIG = {
 } as const;
 
 export type Tier = 1 | 2 | 3;
-export type EnemyKind = "pincer" | "gunner" | "runner";
+export type EnemyKind = "pincer" | "gunner" | "runner" | "jammer";

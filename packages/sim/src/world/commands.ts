@@ -128,7 +128,8 @@ function shoot(
 		to: target,
 	});
 	const killed = hitEnemy(world, enemy, wordId, player);
-	award(player, text.length, killed ? enemy.tier : 0);
+	if (enemy.projectedBy === null)
+		award(player, text.length, killed ? enemy.tier : 0);
 	return { ok: true, kind: killed ? "kill" : "shot" };
 }
 

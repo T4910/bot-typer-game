@@ -134,6 +134,33 @@ describe("swarms", () => {
 	});
 });
 
+describe("jammers in a wave", () => {
+	it("come from wave 5 on, one alive at a time", () => {
+		const { world } = swarmWorld(4);
+		const rolls = () =>
+			Array.from({ length: 300 }, () => rollEnemy(world).kind);
+		expect(rolls()).not.toContain("jammer");
+		world.wave.number = 5;
+		expect(rolls()).toContain("jammer");
+		spawnEnemy(world, "jammer", 1, vec(1.5, 1.5));
+		expect(rolls()).not.toContain("jammer");
+	});
+
+	it("return to the wave when outrun, without their holograms", () => {
+		const { world } = swarmWorld(5);
+		Object.assign(world.wave, {
+			runnersDue: 0,
+			nextSpawnAt: Number.POSITIVE_INFINITY,
+		});
+		const jammer = spawnEnemy(world, "jammer", 1, vec(39.5, 39.5));
+		spawnEnemy(world, "runner", 1, vec(38.5, 39.5), jammer.id);
+		player0(world).pos = vec(0.5, 0.5);
+		step(world, DT);
+		expect(world.enemies.size).toBe(0);
+		expect(world.wave).toMatchObject({ remaining: 1, runnersDue: 0 });
+	});
+});
+
 describe("waves", () => {
 	it("starts after a delay, spawns the wave, and starts the next once cleared", () => {
 		const world = createWorld({ seed: 3, mode: "single", map: arena() });

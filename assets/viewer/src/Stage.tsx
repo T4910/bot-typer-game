@@ -91,9 +91,9 @@ export function Stage(p: StageProps) {
 		return group;
 	}, [src, p.piece]);
 	const extent = useMemo(() => {
-		if (!p.piece) return { radius: 1.2, middle: 0.45 };
 		const box = new THREE.Box3().setFromObject(model);
-		return { radius: Math.max(1.2, box.getSize(new THREE.Vector3()).length() * 0.6), middle: (box.min.y + box.max.y) / 2 };
+		const radius = Math.max(1.2, box.getSize(new THREE.Vector3()).length() * 0.6);
+		return { radius, middle: !p.piece && radius < 2 ? 0.45 : (box.min.y + box.max.y) / 2 };
 	}, [model, p.piece]);
 	const pivot = useRef<THREE.Group>(null);
 	const mixer = useMemo(() => new THREE.AnimationMixer(model), [model]);

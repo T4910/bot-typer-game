@@ -69,6 +69,7 @@ SWATCHES = [
     ("glass", "526976", False),
     ("cobalt", "3b86ff", False),
     ("beam_blue", "2670ff", True),
+    ("crimson", "a02c34", False),
 ]
 GRID = 8
 SW = 8  # px per swatch

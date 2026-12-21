@@ -31,7 +31,7 @@ The viewer has:
 - triangle count and size readouts
 - for `env/city_kit`: a piece picker, and the endless city with a walking bot (arrow keys or auto-walk, city seed and faded-building opacity sliders, `&at=x,z` to start elsewhere)
 
-Candidates the user hasn't picked yet go in `models/review/`, where the viewer lists them but the client and its tests ignore them. The client's tests reject a `.glb` directly in `models/` until its kind is in `MODEL_FILES`. `&swarm=review/<model>` sends four of a runner at the bot in the endless city, and `&holo=1` makes every other one a hologram; `&jammer=review/enemy_jammer` adds a jammer with its circle; `&walk=0` keeps the bot still so they catch it.
+Candidates the user hasn't picked yet go in `models/review/`, where the viewer lists them but the client and its tests ignore them. The client's tests reject a `.glb` directly in `models/` until its kind is in `MODEL_FILES`. `&swarm=review/<model>` sends four of a runner at the bot in the endless city, and `&holo=1` makes every other one a hologram; `&jammer=review/enemy_jammer` adds a jammer with its circle; `&titan=review/<model>` adds a titan that breaks open every few seconds; `&walk=0` keeps the bot still so they catch it.
 
 Rebuilding a `.glb` reloads the page. You can share URL state, e.g. `?model=player&clip=walk&cam=iso&aim=1&markers=1`.
 

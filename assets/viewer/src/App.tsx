@@ -51,6 +51,7 @@ export function App() {
 	const [swarm, setSwarm] = useState(params.get("swarm") ?? "");
 	const [holo, setHolo] = useState(params.get("holo") === "1");
 	const [jammer, setJammer] = useState(params.get("jammer") ?? "");
+	const [titan, setTitan] = useState(params.get("titan") ?? "");
 	const [vanishId, setVanishId] = useState(0);
 	const [city, setCity] = useState<CityStats | null>(null);
 	const isKit = model === KIT;
@@ -78,6 +79,7 @@ export function App() {
 			if (fade !== GHOST_OPACITY) q.set("fade", String(fade));
 			if (swarm) q.set("swarm", swarm);
 			if (jammer) q.set("jammer", jammer);
+			if (titan) q.set("titan", titan);
 			const at = params.get("at");
 			if (at) q.set("at", at);
 		}
@@ -87,7 +89,7 @@ export function App() {
 		if (markers) q.set("markers", "1");
 		if (holo) q.set("holo", "1");
 		history.replaceState(null, "", `?${q}`);
-	}, [model, clip, cam, aimTest, markers, isKit, isScene, piece, seed, autoWalk, fade, swarm, holo, jammer]);
+	}, [model, clip, cam, aimTest, markers, isKit, isScene, piece, seed, autoWalk, fade, swarm, holo, jammer, titan]);
 
 	useEffect(() => {
 		if (!isKit || !url) return;
@@ -183,6 +185,14 @@ export function App() {
 									{models.filter((m) => m.name.includes("enemy_jammer")).map((m) => (
 										<option key={m.name} value={m.name}>
 											jammer: {m.name}
+										</option>
+									))}
+								</select>
+								<select value={titan} onChange={(e) => setTitan(e.target.value)}>
+									<option value="">no titan</option>
+									{models.filter((m) => m.name.includes("enemy_titan")).map((m) => (
+										<option key={m.name} value={m.name}>
+											titan: {m.name}
 										</option>
 									))}
 								</select>
@@ -299,7 +309,7 @@ export function App() {
 					<Canvas shadows dpr={[1, 2]}>
 						<Suspense fallback={null}>
 							{isScene ? (
-								<City url={url} seed={seed} cam={cam} bloom={bloom} autoWalk={autoWalk} fade={fade} swarm={swarm || null} holo={holo} jammer={jammer || null} onSteer={onSteer} onStats={setCity} />
+								<City url={url} seed={seed} cam={cam} bloom={bloom} autoWalk={autoWalk} fade={fade} swarm={swarm || null} holo={holo} jammer={jammer || null} titan={titan || null} onSteer={onSteer} onStats={setCity} />
 							) : (
 							<Stage
 								key={`${url}/${piece}/${holo}`}

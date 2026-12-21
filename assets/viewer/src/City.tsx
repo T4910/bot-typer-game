@@ -30,6 +30,15 @@ const [START_X = 0.5, START_Z = 0.5] = (new URLSearchParams(location.search).get
 const JAMMER_AT = new THREE.Vector3(START_X - 3.8, 0, START_Z + 1);
 /** The jammer's lens; without a jammer, a small light stands in for it. */
 const BEAM_SOURCE = new THREE.Vector3(START_X - 3.5, 0.9, START_Z + 1);
+const TITAN_AT = new THREE.Vector3(START_X + 4, 0, START_Z - 1);
+const TITAN_TURN = 0.5;
+const TITAN_BAYS = ["enemy_pincer", "enemy_pincer", "enemy_pincer", "enemy_pincer", "enemy_gun"];
+/** Seconds the demo titan stands, breaks open, and leaves its passengers out before it starts over. */
+const TITAN_STAND = 3;
+const TITAN_BREAK = 0.57;
+const TITAN_OUT = 4;
+const LEAP_TIME = 0.45;
+const LEAP_RING = 2.4;
 const SWARM_SIZE = 4;
 const RUNNER_SPEED = 2.8;
 const RUNNER_START = 8;
@@ -67,6 +76,8 @@ interface CityProps {
 	holo: boolean;
 	/** A jammer model to stand near the bot, inside its circle. */
 	jammer: string | null;
+	/** A titan model that breaks open again and again beside the bot. */
+	titan: string | null;
 	/** The arrow keys were used, so auto-walk should stop. */
 	onSteer: () => void;
 	onStats: (s: CityStats) => void;
@@ -222,7 +233,7 @@ class World {
 }
 
 /** Endless city on the real tile rules: walk with the arrow keys, or let the bot walk itself. */
-export function City({ url, seed, cam, bloom, autoWalk, fade, swarm, holo, jammer, onSteer, onStats }: CityProps) {
+export function City({ url, seed, cam, bloom, autoWalk, fade, swarm, holo, jammer, titan, onSteer, onStats }: CityProps) {
 	const { scene } = useGLTF(url);
 	const bot = useRobot("player");
 	const world = useMemo(() => new World(seed), [seed]);
@@ -404,6 +415,7 @@ export function City({ url, seed, cam, bloom, autoWalk, fade, swarm, holo, jamme
 			{ENEMIES.map(([name, x, z, rot]) => (
 				<Enemy key={name} name={name} x={x} z={z} rot={rot} />
 			))}
+			{titan && <Titan key={titan} name={titan} />}
 			{swarm && Array.from({ length: SWARM_SIZE }, (_, i) => <Runner key={`${swarm}/${i}/${holo}`} name={swarm} index={i} walker={walker} holo={holo && i % 2 === 1} />)}
 			{jammer && <Jammer key={jammer} name={jammer} walker={walker} />}
 			{swarm && holo && !jammer && <BeamSource at={BEAM_SOURCE} />}
@@ -519,6 +531,49 @@ function Jammer({ name, walker }: { name: string; walker: React.RefObject<{ x: n
 		<group ref={group} position={JAMMER_AT}>
 			<primitive object={model} />
 		</group>
+	);
+}
+
+/** Breaks open, and its passengers become the real enemies and leap out around it. */
+function Titan({ name }: { name: string }) {
+	const titan = useRobot(name);
+	const pincers = [useRobot("enemy_pincer"), useRobot("enemy_pincer"), useRobot("enemy_pincer"), useRobot("enemy_pincer")];
+	const released = [...pincers, useRobot("enemy_gun")];
+	const bays = useMemo(() => TITAN_BAYS.map((_, i) => titan.model.getObjectByName(`bay${i + 1}`) as THREE.Object3D), [titan]);
+	const from = useMemo(() => TITAN_BAYS.map(() => new THREE.Vector3()), []);
+	const start = useRef<number | null>(null);
+	useFrame(({ clock }, dt) => {
+		start.current ??= clock.elapsedTime;
+		const t = (clock.elapsedTime - start.current) % (TITAN_STAND + TITAN_BREAK + TITAN_OUT);
+		const out = t - TITAN_STAND - TITAN_BREAK;
+		titan.play(t < TITAN_STAND ? "idle" : "death", t >= TITAN_STAND);
+		titan.mixer.update(dt);
+		released.forEach((r, i) => {
+			const bay = bays[i];
+			const at = from[i];
+			bay.visible = out < 0;
+			r.model.visible = out >= 0;
+			if (out < 0) {
+				bay.getWorldPosition(at);
+				return;
+			}
+			const leap = Math.min(1, out / LEAP_TIME);
+			const angle = i === 4 ? TITAN_TURN + Math.PI / 4 : Math.atan2(at.x - TITAN_AT.x, at.z - TITAN_AT.z);
+			const x = TITAN_AT.x + Math.sin(angle) * LEAP_RING;
+			const z = TITAN_AT.z + Math.cos(angle) * LEAP_RING;
+			r.model.position.set(THREE.MathUtils.lerp(at.x, x, leap), at.y * (1 - leap) + Math.sin(leap * Math.PI) * 0.7, THREE.MathUtils.lerp(at.z, z, leap));
+			r.model.rotation.y = angle;
+			r.play("idle");
+			r.mixer.update(dt);
+		});
+	});
+	return (
+		<>
+			<primitive object={titan.model} position={TITAN_AT} rotation-y={TITAN_TURN} />
+			{released.map((r) => (
+				<primitive key={r.model.uuid} object={r.model} />
+			))}
+		</>
 	);
 }
 

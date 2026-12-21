@@ -39,7 +39,8 @@ function firstSnapshot(): Snapshot {
 	};
 }
 
-const at = (time: number): Snapshot => ({ ...firstSnapshot(), time });
+const FIRST = firstSnapshot();
+const at = (time: number): Snapshot => ({ ...FIRST, time });
 const wave = (n: number): GameEvent => ({ type: "waveStarted", wave: n });
 
 describe("Playback", () => {

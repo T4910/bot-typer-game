@@ -327,6 +327,56 @@ describe("a trail of enemies", () => {
 		expect(world.wave.recalled).toHaveLength(1);
 	});
 
+	it("send a runner after the players for each enemy of a trail moved, up to a limit each wave", () => {
+		const { runnersPerWave } = CONFIG.enemy.trail;
+		const moveTrail = (runnersLeft: number) => {
+			const { world, runAhead } = trail(crowd, distance - 2, {
+				portalsAt: [2, 30],
+			});
+			Object.assign(world.wave, {
+				trailRunnersLeft: runnersLeft,
+				nextRunnerAt: Number.POSITIVE_INFINITY,
+			});
+			runAhead();
+			run(world, after + 1);
+			return world.wave;
+		};
+		expect(moveTrail(runnersPerWave)).toMatchObject({
+			runnersDue: crowd,
+			trailRunnersLeft: runnersPerWave - crowd,
+		});
+		expect(moveTrail(1)).toMatchObject({ runnersDue: 1, trailRunnersLeft: 0 });
+	});
+
+	it("let new enemies out ahead of a running player when a portal there is free", () => {
+		const { world, runAhead } = trail(0, 0, { portalsAt: [2, 30] });
+		const behind = [1, 5, 9].map((y) => vec(2, y));
+		world.map = { ...world.map, portals: [...behind, vec(30, 5)] };
+		Object.assign(world.wave, { remaining: 1, nextSpawnAt: world.time });
+		runAhead();
+		const [spawned] = run(world, DT).filter((e) => e.type === "enemySpawned");
+		expect(spawned?.pos).toEqual(tileCenter(vec(30, 5)));
+	});
+
+	it("count a player in the last tile of their route as still running", () => {
+		const rows = Array.from({ length: 12 }, () => ".".repeat(70));
+		const world = quietWorld("single", arena(rows));
+		world.map = { ...world.map, portals: [vec(5, 5)] };
+		const player = addPlayer(world, "p", "P");
+		Object.assign(player, {
+			pos: vec(20.2, 5.5),
+			facing: 0,
+			path: [{ x: 20, y: 5 }],
+		});
+		Object.assign(world.wave, {
+			remaining: 1,
+			recalled: [{ kind: "pincer", tier: 1, wordsLeft: 1 }],
+			nextSpawnAt: world.time,
+		});
+		updateWaves(world);
+		expect(world.wave.recalled).toHaveLength(1);
+	});
+
 	it("bring them back with only the words they had left", () => {
 		const world = quietWorld();
 		addPlayer(world, "p", "P");

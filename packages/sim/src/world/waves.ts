@@ -79,8 +79,11 @@ function entrancesIn(
 		.map(({ pos }) => pos);
 }
 
-/** The nearest portals in spawn range. Word slots stand in where there are none, and small maps use any portal. */
-function portalsInPlay(world: World): Vec[] {
+/** The nearest portals in spawn range that pass `isWanted`. Word slots stand in where there are none, and small maps use any portal. */
+function portalsInPlay(
+	world: World,
+	isWanted: (at: Vec) => boolean = () => true,
+): Vec[] {
 	const { min } = WAVE.portalDistance;
 	const { portals, slots } = world.map;
 	const searches = [
@@ -89,7 +92,7 @@ function portalsInPlay(world: World): Vec[] {
 		() => entrancesIn(world, portals, 0),
 	];
 	for (const search of searches) {
-		const found = search();
+		const found = search().filter(isWanted);
 		if (found.length > 0) return found.slice(0, WAVE.portalChoices);
 	}
 	return [];
@@ -198,18 +201,20 @@ const isOutrun = (world: World, enemy: Enemy) => {
 	return isFar && !keepsFollowing(world, enemy);
 };
 
-/** Where a player is running; null while they stand still, are all but there, or type a sticky sentence. */
+const isRunning = (player: Player) =>
+	player.path.length > 0 && !isTypingSentence(player);
+
+/** Where a player is running, judged a few steps along so a nudge doesn't swing it; null while they don't run. */
 function runHeading(player: Player): number | null {
 	const { path, pos } = player;
 	const along =
 		path[Math.min(path.length, CONFIG.enemy.trail.headingSteps) - 1];
-	if (!along || isTypingSentence(player)) return null;
+	if (!along || !isRunning(player)) return null;
 	const towards = tileCenter(along);
-	return dist(pos, towards) < 1 ? null : angleTo(pos, towards);
+	return dist(pos, towards) < 1 ? player.facing : angleTo(pos, towards);
 }
 
-const isAnyoneRunning = (world: World) =>
-	alivePlayers(world).some((p) => runHeading(p) !== null);
+const isAnyoneRunning = (world: World) => alivePlayers(world).some(isRunning);
 
 /** How far `at` lies from straight ahead, for the player whose way it is most nearly: where they run, or else where they face. */
 const offAhead = (world: World, at: Vec) =>
@@ -234,10 +239,11 @@ function isLeftBehind(world: World, enemy: Enemy) {
 	});
 }
 
+const portalsAhead = (world: World) =>
+	portalsInPlay(world, (at) => isAhead(world, at));
+
 const hasPortalAhead = (world: World) =>
-	portalsInPlay(world).some(
-		(at) => isAhead(world, at) && isFree(world, at, WAVE.portalClearance),
-	);
+	portalsAhead(world).some((at) => isFree(world, at, WAVE.portalClearance));
 
 type RecallReason = "outrun" | "trailing";
 
@@ -258,6 +264,7 @@ function recallStrays(world: World) {
 	const { crowd, after } = CONFIG.enemy.trail;
 	const isCrowded = realEnemies(world) + world.wave.recalled.length >= crowd;
 	let canMoveAhead: boolean | null = null;
+	let moved = 0;
 	for (const enemy of world.enemies.values()) {
 		if (isOutrun(world, enemy)) {
 			recall(world, enemy, "outrun");
@@ -272,8 +279,17 @@ function recallStrays(world: World) {
 			world.time - enemy.leftBehindSince >= after;
 		if (!isTrailing) continue;
 		canMoveAhead ??= hasPortalAhead(world);
-		if (canMoveAhead) recall(world, enemy, "trailing");
+		if (!canMoveAhead) continue;
+		recall(world, enemy, "trailing");
+		moved++;
 	}
+	sendRunnersAfterTrail(world.wave, moved);
+}
+
+function sendRunnersAfterTrail(wave: WaveState, moved: number) {
+	const extra = Math.min(moved, wave.trailRunnersLeft);
+	wave.runnersDue += extra;
+	wave.trailRunnersLeft -= extra;
 }
 
 export function updateWaves(world: World) {
@@ -298,6 +314,7 @@ export function updateWaves(world: World) {
 		wave.number++;
 		wave.remaining = waveSize(wave.number, players);
 		wave.titanDue = hasTitan(wave.number);
+		wave.trailRunnersLeft = CONFIG.enemy.trail.runnersPerWave;
 		wave.nextSpawnAt = world.time;
 		wave.nextWaveAt = null;
 		for (const player of world.players.values())
@@ -361,17 +378,26 @@ function hasRoomForMore(world: World) {
 	return wave.remaining > 0 && realEnemies(world) + wave.runnersDue < maxAlive;
 }
 
-/** Free entrances for `arrival`; a recalled enemy comes back in front of the players, and only there while they run. */
+/** Free entrances for `arrival`, ahead of running players where any are: only there for a recalled enemy, which takes the one most in front. */
 function entrancesFor(world: World, arrival: Arrival): Vec[] {
-	const free = isTitan(arrival)
+	const running = isAnyoneRunning(world);
+	const ahead = running ? freeAhead(world, arrival) : [];
+	if (arrival.from === "recalled") {
+		const fit = running ? ahead : freeAnywhere(world, arrival);
+		return fit.sort((a, b) => offAhead(world, a) - offAhead(world, b));
+	}
+	return ahead.length > 0 ? ahead : freeAnywhere(world, arrival);
+}
+
+const freeAnywhere = (world: World, arrival: Arrival) =>
+	isTitan(arrival)
 		? titanEntrances(world)
 		: freeOf(world, portalsInPlay(world));
-	if (arrival.from !== "recalled") return free;
-	const fit = isAnyoneRunning(world)
-		? free.filter((at) => isAhead(world, at))
-		: free;
-	return fit.sort((a, b) => offAhead(world, a) - offAhead(world, b));
-}
+
+const freeAhead = (world: World, arrival: Arrival) =>
+	isTitan(arrival)
+		? titanEntrances(world).filter((at) => isAhead(world, at))
+		: freeOf(world, portalsAhead(world));
 
 /** The first in line that has a free entrance comes out; those without one let the rest pass. */
 function spawnNext(world: World) {

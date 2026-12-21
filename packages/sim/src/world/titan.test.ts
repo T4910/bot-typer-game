@@ -219,9 +219,9 @@ describe("titans", () => {
 });
 
 describe("titans in a wave", () => {
-	it("come in wave 7 and every third one after", () => {
-		const waves = Array.from({ length: 17 }, (_, i) => i + 1).filter(hasTitan);
-		expect(waves).toEqual([7, 10, 13, 16]);
+	it("come in wave 5 and every other one after", () => {
+		const waves = Array.from({ length: 12 }, (_, i) => i + 1).filter(hasTitan);
+		expect(waves).toEqual([5, 7, 9, 11]);
 	});
 
 	function lastPlace(seed: number, mode: "single" | "coop" = "single") {

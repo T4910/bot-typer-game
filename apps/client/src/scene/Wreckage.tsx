@@ -1,6 +1,5 @@
 import {
 	type EnemyKind,
-	isStandingStill,
 	isWalkable,
 	tileCenter,
 	tileOf,
@@ -156,9 +155,11 @@ function Surroundings({ at }: { at: Vector3 }) {
 export function Wreckage() {
 	const runtime = useRuntime();
 	const frozen = useApp((s) => isFrozen(runtime.session, s));
-	const still = useStore(runtime.labels, () =>
-		isStandingStill(runtime.views.snapshot),
+	const inSentence = useStore(
+		runtime.labels,
+		(s) => s.sticky.sentence !== null,
 	);
+	const isStill = inSentence && runtime.session.pausable;
 	const [wrecks, setWrecks] = useState<readonly Wreck[]>([]);
 	const seen = useRef({ count: 0, last: "" });
 	useFrame(() => {
@@ -170,7 +171,7 @@ export function Wreckage() {
 		setWrecks(live.slice());
 	}, FRAME_ORDER.effects);
 	return (
-		<Physics gravity={[0, -12, 0]} paused={frozen || still}>
+		<Physics gravity={[0, -12, 0]} paused={frozen || isStill}>
 			{wrecks.map((wreck) => (
 				<Fragment key={wreck.id}>
 					<Surroundings at={wreck.at} />

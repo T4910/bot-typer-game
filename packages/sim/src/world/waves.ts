@@ -3,8 +3,7 @@ import { isWalkable, type TileCoord, tileCenter } from "../map";
 import { angleBetween, angleTo, dist, type Vec } from "../vec";
 import { removeEnemy, spawnEnemy } from "./enemies";
 import { groundFor } from "./ground";
-import { alivePlayers, emit, type World } from "./state";
-import { chargesIn } from "./sticky";
+import { alivePlayers, chargesIn, emit, type World } from "./state";
 
 const { wave: WAVE } = CONFIG;
 

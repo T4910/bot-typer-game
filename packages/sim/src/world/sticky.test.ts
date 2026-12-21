@@ -1,10 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { CONFIG } from "../config";
 import { dist, vec } from "../vec";
+import { fireBullet } from "./bullets";
 import { spawnEnemy } from "./enemies";
 import { addPlayer } from "./players";
 import { isJammed, isStandingStill, snapshot, typableWords } from "./snapshot";
 import {
+	chargesIn,
 	drainEvents,
 	type Enemy,
 	type GameMode,
@@ -12,7 +14,6 @@ import {
 	type World,
 } from "./state";
 import { step } from "./step";
-import { chargesIn } from "./sticky";
 import { arena, DT, quietWorld, run, submit } from "./test-world";
 
 const { sticky: STICKY } = CONFIG;
@@ -188,6 +189,18 @@ describe("a sticky sentence in co-op", () => {
 		for (const { pos } of enemies)
 			expect(dist(pos, mate.pos)).toBeLessThan(dist(before, mate.pos) - 3);
 		expect(typableWords(view(world, "q"), "q").length).toBeGreaterThan(1);
+	});
+
+	it("lets bullets fly past its player", () => {
+		const { world, player, enemies } = cornered("coop");
+		const [gunner] = enemies as [Enemy];
+		typePrompt(world, player);
+		fireBullet(world, gunner, player.pos);
+		const events = run(world, 1.5);
+		expect(events.map((e) => e.type)).not.toContain("playerHit");
+		expect([...world.bullets.values()][0]?.pos.x).toBeGreaterThan(
+			player.pos.x + 1,
+		);
 	});
 
 	it("runs out after its time, with the charge spent and nothing destroyed", () => {

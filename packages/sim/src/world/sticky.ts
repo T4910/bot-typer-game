@@ -13,9 +13,6 @@ import {
 
 const { sticky: STICKY } = CONFIG;
 
-export const chargesIn = (wave: number) =>
-	Math.floor(Math.max(0, wave - 1) / STICKY.wavesPerCharge);
-
 function isInTrouble(world: World, player: Player): boolean {
 	if (player.state !== "alive" || player.hp > STICKY.maxHp) return false;
 	const near = [...world.enemies.values()].filter(

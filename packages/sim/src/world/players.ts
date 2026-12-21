@@ -5,8 +5,13 @@ import { angleTo, dist, type Vec, vec } from "../vec";
 import { moveTowards, pushAway, resolveWalls } from "./bodies";
 import type { DamageSource } from "./events";
 import { groundFor } from "./ground";
-import { emit, isTypingSentence, type Player, type World } from "./state";
-import { chargesIn } from "./sticky";
+import {
+	chargesIn,
+	emit,
+	isTypingSentence,
+	type Player,
+	type World,
+} from "./state";
 import { pickSharedWords, refreshFloorWords } from "./vocabulary";
 
 const ARRIVAL_EPSILON = 1e-6;

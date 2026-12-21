@@ -7,9 +7,12 @@ import { typedOf } from "./caps";
 import { StickyPopup, StickySentence } from "./Sticky";
 
 const NOTHING_TYPED = { correct: 0, wrong: "" };
+/** The last update before the time runs out has less than this left, in seconds. */
+const ALMOST_OVER = 0.1;
 
 export function StickyOffer({ runtime }: { runtime: GameRuntime }) {
-	const { charges, offer } = useStore(runtime.labels, (s) => s.sticky);
+	const charges = useStore(runtime.labels, (s) => s.sticky.charges);
+	const offer = useStore(runtime.labels, (s) => s.sticky.offer);
 	const typing = useStore(runtime.labels, (s) => s.typing);
 	const isPlaying = useApp((s) => s.screen === "playing");
 	return (
@@ -30,13 +33,18 @@ export function StickyEscape({ runtime }: { runtime: GameRuntime }) {
 	if (sentence !== null && sentence !== last) setLast(sentence);
 	if (last === null) return null;
 	const { text, timeLeft } = last;
-	const done = { correct: text.length, wrong: "" };
+	const ranOut = timeLeft !== null && timeLeft < ALMOST_OVER;
+	const typedAtTheEnd = ranOut
+		? NOTHING_TYPED
+		: { correct: text.length, wrong: "" };
 	return (
 		<StickySentence
 			shown={isPlaying && sentence !== null}
 			sentence={text}
 			typed={
-				sentence === null ? done : (typedOf(typing, sentence) ?? NOTHING_TYPED)
+				sentence === null
+					? typedAtTheEnd
+					: (typedOf(typing, sentence) ?? NOTHING_TYPED)
 			}
 			timeLeft={timeLeft}
 			timeLimit={CONFIG.sticky.coopTimeLimit}

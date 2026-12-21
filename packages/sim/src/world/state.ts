@@ -198,6 +198,10 @@ export function drainEvents(world: World): GameEvent[] {
 export const alivePlayers = (world: World) =>
 	[...world.players.values()].filter((p) => p.state === "alive");
 
+/** Sticky moves each player gets in a wave. */
+export const chargesIn = (wave: number) =>
+	Math.floor(Math.max(0, wave - 1) / CONFIG.sticky.wavesPerCharge);
+
 export const isTypingSentence = ({ sticky }: Player) =>
 	sticky.phase === "sentence";
 

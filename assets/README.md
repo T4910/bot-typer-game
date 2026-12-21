@@ -31,6 +31,8 @@ The viewer has:
 - triangle count and size readouts
 - for `env/city_kit`: a piece picker, and the endless city with a walking bot (arrow keys or auto-walk, city seed and faded-building opacity sliders, `&at=x,z` to start elsewhere)
 
+Candidates the user hasn't picked yet go in `models/review/`, where the viewer lists them but the client and its tests ignore them. The client's tests reject a `.glb` directly in `models/` until its kind is in `MODEL_FILES`. `&swarm=review/<model>` sends four of a runner at the bot in the endless city, and `&holo=1` makes every other one a hologram; `&walk=0` keeps the bot still so they catch it.
+
 Rebuilding a `.glb` reloads the page. You can share URL state, e.g. `?model=player&clip=walk&cam=iso&aim=1&markers=1`.
 
 Stills without a browser:
@@ -50,6 +52,8 @@ VIEWS=iso blender -b --python assets/src/render_preview.py -- apps/client/public
 - **Anchors:** `head` is animated by clips. Read its world position each frame to place the floating label and revive word.
 - **Enemy attacks:** `enemy_pincer` `attack` reaches its target at **t = 0.333 s**; apply the claw damage then. The pincer has no `aim`/`muzzle` nodes.
 - **Gun enemy:** `enemy_gun` has `aim` (its turret; same convention as the player's), `eye` (the red screen-eye; draw the aim laser from its world position) and `muzzle` (bolt origin, +Z heading), all client-driven. `fire` crouches for the laser telegraph with the turret level, so the bolt heading matches `aim`, and shoots at **t = 1.0 s**; spawn the bolt then (scale `timeScale` if the sim's telegraph differs).
+- **Runner:** `enemy_runner` `attack` bites at **t = 0.133 s**. Like the pincer it has no `aim`/`muzzle` nodes.
+- **Hologram runner:** the same model redrawn by `viewer/src/hologram.ts`, which needs only three.js. Make a `Hologram(model)`, add its `group` to the scene at the world origin, and each frame, after `mixer.update()`, call `update(seconds, lens, vanish)`. `lens` is the world position the beam starts from. `vanish` goes 0 to 1 over `VANISH_TIME` (0.5 s) when it reaches the player, its word is typed or its jammer dies; run it 1 to 0 to make one appear. `dispose()` gives the model its own look back. `useHologram` in `Stage.tsx` is the React wiring. Holograms cast no shadow. The beam and the body flicker together for 0.3 s every 3 s, which `update` handles; between flickers a hologram looks almost real (user, 2026-12-21).
 - **Floor:** the build samples every clip four times per frame and fails if any pose sinks below the floor, so the clamped `death` pose rests on the ground.
 
 ## City kit
@@ -80,4 +84,5 @@ For single player. The world has no edge. `viewer/src/cityLayout.ts` is the work
 | player (screen-face spider) | **approved** 2026-12-08 | 1,772 | idle, walk, fire, hit, death |
 | enemy_pincer (dome spider with claws) | **approved** 2026-12-08 | 1,538 | idle, walk, attack, hit, death |
 | enemy_gun (tall turret walker) | **approved** 2026-12-16 | 1,120 | idle, walk, fire, hit, death |
+| review/enemy_runner (blue hopping chomper) | **approved** 2026-12-21, moves to `models/` with its `MODEL_FILES` entry | 448 | idle, walk, attack, hit, death |
 | env/city_kit (45 pieces) | **approved** 2026-12-21 | 7,895 | none |

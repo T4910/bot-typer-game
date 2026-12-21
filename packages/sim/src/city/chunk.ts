@@ -35,6 +35,8 @@ const PATCH = 4;
 const PATCHES = CHUNK / PATCH;
 /** Tiles of road and pavement along each chunk edge. */
 const STREET = 4;
+/** Always open: cars park on the road, and districts start past the pavement. */
+const PAVEMENT = vec(STREET - 1, STREET + 8);
 const DISTRICT = (CHUNK - STREET * 2) / 2;
 const ZONES = DISTRICT / PATCH;
 
@@ -265,9 +267,8 @@ function placeLamps(draft: Draft) {
 
 function openPortal(draft: Draft, clearings: readonly TileCoord[]): TileCoord {
 	const { rng } = draft;
-	const pavement = vec(STREET - 1, STREET + 8);
-	const clearing = rng.pick(clearings.length > 0 ? clearings : [pavement]);
-	const portal = vec(clearing.x + 1, clearing.y + 1);
+	const inClearings = clearings.map(({ x, y }) => vec(x + 1, y + 1));
+	const portal = rng.pick(inClearings.length > 0 ? inClearings : [PAVEMENT]);
 	const center = vec(portal.x + 0.5, portal.y + 0.5);
 	addPiece(draft, "portal", center, rng.int(4));
 	return portal;

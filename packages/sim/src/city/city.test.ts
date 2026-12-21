@@ -8,6 +8,7 @@ import { boundedCity, endlessCity } from "./map";
 
 const SEEDS = [1, 2, 3, 42, 1337, 98765];
 const SPARSE_SEED = 21;
+const CROWDED_SEED = 40069;
 const SHORT_WALK = 8;
 const TILE_CENTER_TO_CORNER = Math.SQRT1_2;
 
@@ -31,6 +32,12 @@ describe("cityChunk", () => {
 				for (const index of edge) expect(tiles[index]).toBe(Tile.Floor);
 			}
 		}
+	});
+
+	it("opens its portal on the pavement when no district has a clearing", () => {
+		const { tiles, portal } = cityChunk(CROWDED_SEED, 0, 0);
+		expect(portal).toEqual(vec(3, 12));
+		expect(tiles[portal.y * CHUNK + portal.x]).toBe(Tile.Floor);
 	});
 
 	it("blocks exactly the tiles under its towers", () => {

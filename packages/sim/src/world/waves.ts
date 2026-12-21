@@ -216,6 +216,9 @@ function runHeading(player: Player): number | null {
 	return dist(pos, towards) < 1 ? player.facing : angleTo(pos, towards);
 }
 
+/** Running with more than the last tile of the route to go. */
+const isRunningOn = (player: Player) => player.path.length > 1;
+
 const isAnyoneRunning = (world: World) => alivePlayers(world).some(isRunning);
 
 /** How far `at` lies from straight ahead, for the player whose way it is most nearly: where they run, or else where they face. */
@@ -235,7 +238,7 @@ function isLeftBehind(world: World, enemy: Enemy) {
 	if (enemy.projectedBy !== null) return false;
 	if (distanceToPlayers(world, enemy.pos) <= distance) return false;
 	return alivePlayers(world).every((player) => {
-		const heading = player.path.length > 1 ? runHeading(player) : null;
+		const heading = isRunningOn(player) ? runHeading(player) : null;
 		const away = angleTo(player.pos, enemy.pos);
 		return heading !== null && angleBetween(heading, away) > behind;
 	});

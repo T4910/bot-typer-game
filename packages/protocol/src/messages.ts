@@ -8,9 +8,14 @@ import type {
 export const COOP_ROOM = "coop";
 export const DEFAULT_PORT = 2567;
 export const MAX_PLAYERS = 4;
+/** Raise it with any change that an already open page would not understand. */
+export const PROTOCOL_VERSION = 1;
+/** The error code for joining with another version. */
+export const VERSION_MISMATCH = 4426;
 
 export interface JoinOptions {
 	readonly name: string;
+	readonly version: number;
 	/** Only used by whoever creates the room; keeps it out of quick play. */
 	readonly private?: boolean;
 }

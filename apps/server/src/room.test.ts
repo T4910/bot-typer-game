@@ -1,8 +1,10 @@
 import {
 	COOP_ROOM,
 	type JoinOptions,
+	PROTOCOL_VERSION,
 	parseRoomCode,
 	type ServerMessages,
+	VERSION_MISMATCH,
 } from "@bot-typer/protocol";
 import { matchMaker } from "@colyseus/core";
 import { Client, type Room } from "@colyseus/sdk";
@@ -48,8 +50,10 @@ async function enter(joining: Promise<Room>): Promise<Guest> {
 	return guest;
 }
 
-const create = (options: JoinOptions) =>
-	enter(client.create(COOP_ROOM, options));
+const version = PROTOCOL_VERSION;
+
+const create = (options: Omit<JoinOptions, "version">) =>
+	enter(client.create(COOP_ROOM, { version, ...options }));
 
 beforeAll(() => server.listen(PORT));
 afterEach(async () => {
@@ -63,7 +67,7 @@ describe("the co-op room", () => {
 		const host = await create({ name: "Ada", private: true });
 		expect(parseRoomCode(host.room.roomId)).toBe(host.room.roomId);
 		const guest = await enter(
-			client.joinById(host.room.roomId, { name: " Bo " }),
+			client.joinById(host.room.roomId, { version, name: " Bo " }),
 		);
 		expect(guest.starts[0]?.seed).toBe(host.starts[0]?.seed);
 		await expect
@@ -71,9 +75,19 @@ describe("the co-op room", () => {
 			.toEqual(["Ada", "Bo"]);
 	});
 
+	it("turns away a page from before an update, leaving the room alone", async () => {
+		const host = await create({ name: "Ada", private: true });
+		const outdated = client.joinById(host.room.roomId, { name: "Bo" });
+		await expect(outdated).rejects.toMatchObject({ code: VERSION_MISMATCH });
+		const seen = host.updates.length;
+		await expect.poll(() => host.updates.length).toBeGreaterThan(seen);
+		expect(host.updates.at(-1)?.snapshot.players).toHaveLength(1);
+	});
+
 	it("keeps private rooms out of quick play", async () => {
 		const host = await create({ name: "Ada", private: true });
-		const quick = () => enter(client.joinOrCreate(COOP_ROOM, { name: "Q" }));
+		const quick = () =>
+			enter(client.joinOrCreate(COOP_ROOM, { version, name: "Q" }));
 		const first = await quick();
 		const second = await quick();
 		expect(first.room.roomId).not.toBe(host.room.roomId);
@@ -110,7 +124,7 @@ describe("the co-op room", () => {
 	it("stands still while anyone has paused it, and tells newcomers", async () => {
 		const host = await create({ name: "Ada", private: true });
 		const join = (name: string) =>
-			enter(client.joinById(host.room.roomId, { name }));
+			enter(client.joinById(host.room.roomId, { version, name }));
 		const guest = await join("Bo");
 		host.room.send("pause", { run: 1 });
 		await expect.poll(() => guest.pauses).toEqual([{ pausedBy: "Ada" }]);
@@ -126,7 +140,10 @@ describe("the co-op room", () => {
 
 	it("ignores commands meant for another run, or sent before ready", async () => {
 		const host = await create({ name: "Ada", private: true });
-		const unready = await client.joinById(host.room.roomId, { name: "Bo" });
+		const unready = await client.joinById(host.room.roomId, {
+			version,
+			name: "Bo",
+		});
 		unready.onMessage("*", () => {});
 		unready.send("pause", { run: 1 });
 		host.room.send("pause", { run: 2 });
@@ -154,6 +171,7 @@ describe("the co-op room", () => {
 		const { roomId, processId, sessionId } = await matchMaker.create(
 			COOP_ROOM,
 			{
+				version,
 				name: "Ada",
 			},
 		);
@@ -171,7 +189,8 @@ describe("the co-op room", () => {
 
 	it("takes no more than four players", async () => {
 		const host = await create({ name: "1", private: true });
-		const join = () => client.joinById(host.room.roomId, { name: "x" });
+		const join = () =>
+			client.joinById(host.room.roomId, { version, name: "x" });
 		for (let i = 0; i < 3; i++) await enter(join());
 		await expect(join()).rejects.toThrow();
 	});

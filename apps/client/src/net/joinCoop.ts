@@ -1,3 +1,4 @@
+import { VERSION_MISMATCH } from "@bot-typer/protocol";
 import { useApp } from "../game/store";
 import type { RoomRequest } from "./connect";
 import { wakeServer } from "./server";
@@ -5,10 +6,14 @@ import { wakeServer } from "./server";
 /** Colyseus's code for a room that is missing, full or closed. */
 const ROOM_UNAVAILABLE = 522;
 
+const PROBLEMS = new Map<unknown, string>([
+	[ROOM_UNAVAILABLE, "That room doesn't exist or is full."],
+	[VERSION_MISMATCH, "The game has been updated. Refresh the page to play."],
+]);
+
 const joinProblem = (error: unknown) =>
-	error instanceof Error && "code" in error && error.code === ROOM_UNAVAILABLE
-		? "That room doesn't exist or is full."
-		: "Couldn't reach the game server. Try again in a moment.";
+	(error instanceof Error && "code" in error && PROBLEMS.get(error.code)) ||
+	"Couldn't reach the game server. Try again in a moment.";
 
 /** Joins a room from the lobby and starts playing, or says why it couldn't. */
 export async function joinCoop(request: RoomRequest, name: string) {

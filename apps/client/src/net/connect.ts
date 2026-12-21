@@ -1,6 +1,7 @@
 import {
 	COOP_ROOM,
 	type JoinOptions,
+	PROTOCOL_VERSION,
 	type ServerMessages,
 } from "@bot-typer/protocol";
 import { Client } from "@colyseus/sdk";
@@ -23,7 +24,11 @@ const RECONNECT_TRIES = 9;
 
 function requestRoom(request: RoomRequest, name: string) {
 	const client = new Client(serverUrl());
-	const options: JoinOptions = { name, private: request.kind === "create" };
+	const options: JoinOptions = {
+		name,
+		version: PROTOCOL_VERSION,
+		private: request.kind === "create",
+	};
 	switch (request.kind) {
 		case "quick":
 			return client.joinOrCreate(COOP_ROOM, options);

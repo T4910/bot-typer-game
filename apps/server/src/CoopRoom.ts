@@ -1,14 +1,16 @@
 import { randomInt } from "node:crypto";
 import {
 	MAX_PLAYERS,
+	PROTOCOL_VERSION,
 	parseName,
 	parseRun,
 	parseSubmission,
 	roomCode,
 	type ServerMessages,
+	VERSION_MISMATCH,
 } from "@bot-typer/protocol";
 import { CONFIG } from "@bot-typer/sim";
-import { type Client, matchMaker, Room } from "@colyseus/core";
+import { type Client, matchMaker, Room, ServerError } from "@colyseus/core";
 import { CoopGame } from "./coopGame";
 
 const RECONNECT_SECONDS = 30;
@@ -64,7 +66,12 @@ export class CoopRoom extends Room<{ client: CoopClient }> {
 		this.setFixedTimestep(({ dt }) => this.advance(dt), CONFIG.tickRate);
 	}
 
-	override onJoin(client: CoopClient, options?: { name?: unknown }) {
+	override onJoin(
+		client: CoopClient,
+		options?: { name?: unknown; version?: unknown },
+	) {
+		if (options?.version !== PROTOCOL_VERSION)
+			throw new ServerError(VERSION_MISMATCH, "version mismatch");
 		const restarted = this.game.join(
 			client.sessionId,
 			parseName(options?.name),

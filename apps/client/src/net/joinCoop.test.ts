@@ -1,3 +1,4 @@
+import { VERSION_MISMATCH } from "@bot-typer/protocol";
 import type { Snapshot } from "@bot-typer/sim";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { useApp } from "../game/store";
@@ -82,6 +83,7 @@ describe("joinCoop", () => {
 
 	it.each([
 		[522, "That room doesn't exist or is full."],
+		[VERSION_MISMATCH, "The game has been updated. Refresh the page to play."],
 		[undefined, "Couldn't reach the game server. Try again in a moment."],
 	])("explains a failure with code %s", async (code, notice) => {
 		vi.mocked(connect).mockRejectedValue(

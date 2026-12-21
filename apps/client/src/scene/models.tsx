@@ -17,6 +17,7 @@ import {
 } from "./clips";
 import { PALETTE } from "./palette";
 import { ease, modelUrl, type RobotKind, type RobotPose, since } from "./robot";
+import { useHologram } from "./useHologram";
 
 export interface RobotModelProps {
 	readonly kind: RobotKind;
@@ -25,6 +26,8 @@ export interface RobotModelProps {
 	readonly onAnchor: (position: Vector3) => void;
 	/** Receives the world position a player's shots leave from. */
 	readonly onMuzzle: (position: Vector3) => void;
+	/** Where a hologram's beam comes from; null for a real robot. */
+	readonly beamFrom: (() => Vector3 | null) | null;
 }
 
 const HIT_FLASH = 0.15;
@@ -45,9 +48,16 @@ const PLACEHOLDER_SCALE: Record<RobotKind, number> = {
 	pincer: 1,
 	gunner: 1,
 	runner: 0.6,
+	jammer: 1.2,
 };
 
-export function GlbRobot({ kind, pose, onAnchor, onMuzzle }: RobotModelProps) {
+export function GlbRobot({
+	kind,
+	pose,
+	onAnchor,
+	onMuzzle,
+	beamFrom,
+}: RobotModelProps) {
 	const { scene, animations } = useGLTF(modelUrl(kind));
 	const model = useMemo(() => scene.clone(true), [scene]);
 	const mixer = useMemo(() => new AnimationMixer(model), [model]);
@@ -65,6 +75,8 @@ export function GlbRobot({ kind, pose, onAnchor, onMuzzle }: RobotModelProps) {
 		() => (kind === "player" ? model.getObjectByName("muzzle") : null),
 		[kind, model],
 	);
+	const hologram = useHologram(model, beamFrom !== null);
+	const lens = useMemo(() => new Vector3(), []);
 	const playing = useRef<PlayingClip | null>(null);
 	const lastClock = useRef<number | null>(null);
 	const anchor = useMemo(() => new Vector3(), []);
@@ -110,6 +122,11 @@ export function GlbRobot({ kind, pose, onAnchor, onMuzzle }: RobotModelProps) {
 		if (head)
 			onAnchor(head.getWorldPosition(anchor).setY(anchor.y + LABEL_ABOVE_HEAD));
 		if (muzzle) onMuzzle(muzzle.getWorldPosition(anchor));
+		if (hologram.current) {
+			const source = beamFrom?.();
+			if (source) lens.copy(source);
+			hologram.current.update(current.clock, lens, current.vanish);
+		}
 	}, FRAME_ORDER.animate);
 
 	return <primitive object={model} />;

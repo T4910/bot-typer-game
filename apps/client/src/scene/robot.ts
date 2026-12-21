@@ -7,6 +7,7 @@ export const MODEL_FILES: Record<RobotKind, string> = {
 	pincer: "enemy_pincer",
 	gunner: "enemy_gun",
 	runner: "enemy_runner",
+	jammer: "enemy_jammer",
 };
 
 export const assetUrl = (path: string) => `${import.meta.env.BASE_URL}${path}`;
@@ -20,6 +21,7 @@ export const REQUIRED_CLIPS: Record<RobotKind, readonly string[]> = {
 	pincer: ["idle", "walk", "attack", "hit", "death"],
 	gunner: ["idle", "walk", "fire", "hit", "death"],
 	runner: ["idle", "walk", "attack", "hit", "death"],
+	jammer: ["idle", "walk", "hit", "death"],
 };
 
 export interface RobotPose {
@@ -33,6 +35,8 @@ export interface RobotPose {
 	readonly fireAt: number | null;
 	readonly hitAt: number | null;
 	readonly attackAt: number | null;
+	/** How far a hologram has faded: 0 = whole, 1 = gone. */
+	readonly vanish: number;
 	/** Sim-space point a gunner is sighting or a player is shooting at. */
 	readonly aimAt: Vec | null;
 }

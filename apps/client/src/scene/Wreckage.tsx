@@ -35,6 +35,7 @@ const FULL_SIZE: DebrisLook = {
 const DEBRIS: Record<EnemyKind, DebrisLook> = {
 	pincer: FULL_SIZE,
 	gunner: FULL_SIZE,
+	jammer: FULL_SIZE,
 	runner: { scale: 0.5, body: PALETTE.runnerBody, dark: PALETTE.runnerDark },
 };
 

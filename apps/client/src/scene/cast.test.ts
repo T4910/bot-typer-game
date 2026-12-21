@@ -3,6 +3,7 @@ import { applyEvent } from "../game/events";
 import { markAction } from "../game/runtime";
 import { testRuntime } from "../game/test-runtime";
 import { castOf, robotPose, sameCast } from "./cast";
+import { VANISH_TIME } from "./hologram";
 
 describe("castOf", () => {
 	it("lists a dying enemy once, as dying, even while the snapshot still has it", () => {
@@ -11,6 +12,7 @@ describe("castOf", () => {
 			id: "e1",
 			kind: "pincer" as const,
 			tier: 1 as const,
+			projectedBy: null,
 			x: 3,
 			y: 3,
 			facing: 0,
@@ -25,6 +27,7 @@ describe("castOf", () => {
 		};
 		runtime.dying.set("e1", {
 			kind: "pincer",
+			projectedBy: null,
 			pose: { x: 3, y: 3, facing: 0 },
 			born: 0,
 		});
@@ -34,9 +37,10 @@ describe("castOf", () => {
 
 describe("sameCast", () => {
 	it("matches casts with the same members in the same order", () => {
-		const a = [{ id: "you", kind: "player" as const }];
-		expect(sameCast(a, [{ id: "you", kind: "player" }])).toBe(true);
-		expect(sameCast(a, [{ id: "e1", kind: "gunner" }])).toBe(false);
+		const you = { id: "you", kind: "player" as const, projectedBy: null };
+		const a = [you];
+		expect(sameCast(a, [{ ...you }])).toBe(true);
+		expect(sameCast(a, [{ ...you, id: "e1", kind: "gunner" }])).toBe(false);
 		expect(sameCast(a, [])).toBe(false);
 	});
 });
@@ -46,6 +50,7 @@ describe("robotPose", () => {
 		const runtime = testRuntime();
 		runtime.dying.set("e1", {
 			kind: "gunner",
+			projectedBy: null,
 			pose: { x: 0, y: 0, facing: 0 },
 			born: 0,
 		});
@@ -89,6 +94,7 @@ describe("robotPose", () => {
 			id: "e1",
 			kind: "pincer" as const,
 			tier: 1 as const,
+			projectedBy: null,
 			x: 0,
 			y: 0,
 			facing: 0,
@@ -116,6 +122,7 @@ describe("robotPose", () => {
 			id: "e1",
 			kind: "runner" as const,
 			tier: 1 as const,
+			projectedBy: null,
 			x: 0,
 			y: 0,
 			facing: 0,
@@ -126,5 +133,28 @@ describe("robotPose", () => {
 		};
 		runtime.views = { ...runtime.views, enemies: new Map([["e1", runner]]) };
 		expect(robotPose(runtime, "e1").damage).toBe(0);
+	});
+
+	it("fades a hologram in, and out again while it keeps moving", () => {
+		const runtime = testRuntime();
+		applyEvent(runtime, {
+			type: "enemySpawned",
+			enemyId: "h1",
+			projectedBy: "e1",
+			pos: { x: 1, y: 1 },
+		});
+		const vanish = () => robotPose(runtime, "h1").vanish;
+		expect(vanish()).toBe(1);
+		runtime.clock += VANISH_TIME;
+		expect(vanish()).toBe(0);
+		applyEvent(runtime, {
+			type: "hologramVanished",
+			enemyId: "h1",
+			projectedBy: "e1",
+			pos: { x: 1, y: 1 },
+		});
+		runtime.clock += VANISH_TIME / 2;
+		expect(vanish()).toBeCloseTo(0.5);
+		expect(robotPose(runtime, "h1").downed).toBe(false);
 	});
 });

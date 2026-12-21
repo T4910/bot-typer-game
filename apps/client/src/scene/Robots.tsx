@@ -1,5 +1,5 @@
 import { useFrame } from "@react-three/fiber";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Group, Vector3 } from "three";
 import { FRAME_ORDER, useRuntime, yawOf } from "../game/runtime";
 import { useApp } from "../game/store";
@@ -13,7 +13,7 @@ function remember(places: Map<string, Vector3>, id: string, at: Vector3) {
 	else places.set(id, at.clone());
 }
 
-function Robot({ id, kind }: CastMember) {
+function Robot({ id, kind, projectedBy }: CastMember) {
 	const runtime = useRuntime();
 	const approved = useApp((s) => s.approvedModels.includes(MODEL_FILES[kind]));
 	const root = useRef<Group>(null);
@@ -25,6 +25,13 @@ function Robot({ id, kind }: CastMember) {
 	const onMuzzle = useCallback(
 		(position: Vector3) => remember(runtime.muzzles, id, position),
 		[runtime, id],
+	);
+	const beamFrom = useMemo(
+		() =>
+			projectedBy === null
+				? null
+				: () => runtime.anchors.get(projectedBy) ?? null,
+		[runtime, projectedBy],
 	);
 
 	useEffect(
@@ -49,6 +56,7 @@ function Robot({ id, kind }: CastMember) {
 				pose={pose}
 				onAnchor={onAnchor}
 				onMuzzle={onMuzzle}
+				beamFrom={beamFrom}
 				approved={approved}
 			/>
 		</group>

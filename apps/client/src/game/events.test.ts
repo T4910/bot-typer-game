@@ -1,5 +1,6 @@
 import type { PlayerView } from "@bot-typer/sim";
 import { describe, expect, it } from "vitest";
+import { VANISH_TIME } from "../scene/hologram";
 import {
 	applyEvent,
 	BURST_LIFE,
@@ -83,6 +84,22 @@ describe("applyEvent", () => {
 		settleDying(r);
 		expect(r.dying.size).toBe(0);
 		expect(r.wrecks.map((w) => w.at.toArray())).toEqual([[3, 0, 3]]);
+	});
+
+	it("lets a vanished hologram go without debris", () => {
+		const r = runtime();
+		applyEvent(r, {
+			type: "hologramVanished",
+			enemyId: "h1",
+			projectedBy: "e1",
+			pos: { x: 3, y: 3 },
+		});
+		settleDying(r);
+		expect(r.dying.has("h1")).toBe(true);
+		r.clock += VANISH_TIME;
+		settleDying(r);
+		expect(r.dying.size).toBe(0);
+		expect(r.wrecks).toHaveLength(0);
 	});
 
 	it("forgets the cues of robots that are gone, but not of one still dying", () => {

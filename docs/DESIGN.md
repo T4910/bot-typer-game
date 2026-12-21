@@ -62,10 +62,10 @@ A 3D browser typing-shooter. You control a low-poly robot by typing: floor words
 - A street-level city built from seeded 32×32-cell blocks (`packages/sim/src/city`). The same seed and block coordinates always give the same block, so blocks can be dropped and rebuilt freely.
 - Every block edge is the middle of a road and is never blocked, so any block joins any other and no floor is walled off. Inside the roads are four 12×12 districts: tower, plaza, park or yard.
 - **Spacious:** about 10% of cells are blocked.
-- **Single player is endless.** The sim holds a 3×3-block window that moves with the bot. Coordinates stay global; only the window changes.
+- **Single player is endless.** The sim holds a 5×5-block window that moves with the bot. Coordinates stay global; only the window changes.
 - **Co-op is bounded.** It is a fixed 2×2-block square (64×64 cells) of the same city, closed off by barriers just outside its edge. The city carries on past them as scenery, without portals or word markers.
 - Floor words sit on about one cell in every 4×4. A player has words on the slots within 14 cells, and keeps a word until it is 17 cells behind. In the endless city at least 4 words are within an 8-cell walk of any floor cell, in different directions; near the edge of the co-op map there can be as few as 1.
-- Enemies come out of one of the 3 nearest portals that are 9 to 30 cells away. An enemy more than 31 cells from every player goes back into the wave and comes out of a nearer portal, as the same kind and tier, before any new enemy. 40% of jammers and titans keep following until every player is 60 cells away. A player within 4 cells of a portal may draw the wave's next enemy out of it early, about once every two seconds, and a waiting titan comes first.
+- Enemies come out of one of the 3 nearest portals that are 9 to 25 cells away. An enemy more than 27 cells from every player goes back into the wave and comes out as the same kind and tier, before any new enemy, through the nearby portal most nearly in front of a player. 40% of jammers and titans keep following until every player is 60 cells away. A player within 4 cells of a portal may draw the wave's next enemy out of it early, about once every two seconds, and a waiting titan comes first.
 
 ## Camera
 

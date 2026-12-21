@@ -17,14 +17,15 @@ A **hologram** is a runner drawn as a projection, not a kind of its own.
 
 - One word, from the floor pool (3–5 letters). One hit kills it.
 - Speed 2.8 tiles/s. A pincer does 1.4–1.85 and the player 3.2, so you can outrun one but not ignore it.
-- 5 damage a bite. It wears out and dies after one bite 60% of the time, two 20%, three 15% and four 5%, for no score. A bite you slip away from doesn't count.
+- 5 damage a bite. It wears out and dies after one bite 85% of the time, two 10%, three 3% and four 2%, for no score. A bite you slip away from doesn't count.
+- **Explosions:** a runner you shoot always blows up. Every enemy within 1.5 tiles of it except a titan loses a word, and one left with none dies, as yours, and blows up in turn if it is a runner. A runner that wears out blows up 30% of the time, and then also hurts players within 1.5 tiles for 10.
 - One you outrun comes back alone out of a nearer portal, not as a new swarm, with a fresh roll of bites.
-- A swarm takes one place in the wave and enters 0.6 s apart from at least three sides, as seen by the player nearest to each entrance. Where the portals in reach are all on one side, a runner comes out at a word marker instead. While a jammer is about, half the runners come in at the edge of its zone, from a word marker or portal at least 6 tiles from every player. A place is a swarm 15% of the time in wave 3 and 25% from wave 4. 3 runners from wave 3, 4 from wave 6, 5 from wave 9.
+- A swarm takes one place in the wave and enters 0.6 s apart from at least three sides, as seen by the player nearest to each entrance. Where the portals in reach are all on one side, a runner comes out at a word marker instead. While a jammer is about, half the runners come in at the edge of its zone, from a word marker or portal 6 to 25 tiles from the players. A place is a swarm 15% of the time in wave 3 and 25% from wave 4. 3 runners from wave 3, 4 from wave 6, 5 from wave 9.
 - Why those sizes: the median portal is 22 tiles away, so the first runner arrives after about 8 s. A swarm of 4 takes about 7 s to clear at 40 wpm and 10 s at 25 wpm.
 
 ## Jammer
 
-- 3 words, speed 1.0. It stops about 4 tiles from you. From wave 3, one alive at a time. A place is a jammer 5% of the time in wave 3 and 10% from wave 4. When you outrun one, 40% of jammers keep following you until you are 60 tiles away; the rest, and those, go back into the wave and come out as a jammer from a nearer portal.
+- 3 words, speed 1.0. It stops about 4 tiles from you. From wave 3, one alive at a time. A place is a jammer 5% of the time in wave 3 and 10% from wave 4. 40% of jammers keep following you until you are 60 tiles away. Any other you outrun, or one left that far behind, comes back as a jammer from a nearer portal.
 - **Zone:** a circle on the ground that reaches 15 tiles, which is most of the screen, so killing the jammer is the usual way out. While you are inside, Space and Ctrl/Alt+Backspace do nothing. Plain Backspace still removes one letter. Leaving the circle also gets them back.
 - It has no attack of its own; the zone and the holograms are the threat.
 - **Holograms:** one every 4 s while you are in its sight within 12 tiles, at most 3 alive. They are solid like any robot. They don't count towards the wave or the limit on enemies alive. Each has a misspelt word: a real 4–5 letter word with two neighbouring letters swapped (`world` → `wrold`), never a real word itself, and never starting like any other active word.
@@ -39,7 +40,7 @@ A **hologram** is a runner drawn as a projection, not a kind of its own.
 - It is 3 tiles wide. It steps over cars and planters but needs a gap that wide between buildings, so a narrow alley keeps it out; its gun still reaches whoever is 3 tiles or more away.
 - **Death:** it falls, lies still, and opens 1.55 s after the last word. 4 pincers and 1 gunner jump out around it, all tier 1 and stunned for 1.5 s so you can react.
 - The wave is not cleared until those five are dead. They ignore the limit on enemies alive.
-- 40% of titans keep following you until you are 60 tiles away. Otherwise, if you outrun it, it comes back from a nearer portal with all its words.
+- 40% of titans keep following you until you are 60 tiles away. Any other you outrun, or one left that far behind, comes back from a nearer portal with all its words.
 
 ## Sticky
 

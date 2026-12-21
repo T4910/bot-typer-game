@@ -1,3 +1,4 @@
+import MISSPELT_WORDS from "./data/misspelt.json" with { type: "json" };
 import ALL_WORDS from "./data/words.json" with { type: "json" };
 import type { Rng } from "./rng";
 
@@ -18,25 +19,14 @@ export const RESERVED_WORDS: readonly string[] = ["pause", "sticky"];
 export const prefixConflict = (a: string, b: string) =>
 	a.startsWith(b) || b.startsWith(a);
 
-const isReserved = (word: string) =>
-	RESERVED_WORDS.some((reserved) => prefixConflict(reserved, word));
-
-const PLAYABLE_WORDS = ALL_WORDS.filter((w) => !isReserved(w));
+const PLAYABLE_WORDS = ALL_WORDS.filter(
+	(w) => !RESERVED_WORDS.some((reserved) => prefixConflict(reserved, w)),
+);
 
 const inLengthRange = (pool: RealPool) => {
 	const [min, max] = LENGTHS[pool];
 	return PLAYABLE_WORDS.filter((w) => w.length >= min && w.length <= max);
 };
-
-const REAL_WORDS = new Set(ALL_WORDS);
-const MISSPELT_LENGTHS = { min: 4, max: 5 };
-
-/** Every way to swap two neighbouring letters after the first that doesn't spell another word. */
-function misspellings(word: string): string[] {
-	return Array.from({ length: word.length - 2 }, (_, i) => i + 1)
-		.map((i) => word.slice(0, i) + word[i + 1] + word[i] + word.slice(i + 2))
-		.filter((wrong) => !REAL_WORDS.has(wrong) && !isReserved(wrong));
-}
 
 const POOLS: Record<WordPool, readonly string[]> = {
 	floor: inLengthRange("floor"),
@@ -44,10 +34,7 @@ const POOLS: Record<WordPool, readonly string[]> = {
 	tier2: inLengthRange("tier2"),
 	tier3: inLengthRange("tier3"),
 	revive: inLengthRange("revive"),
-	misspelt: PLAYABLE_WORDS.filter(
-		({ length }) =>
-			length >= MISSPELT_LENGTHS.min && length <= MISSPELT_LENGTHS.max,
-	).flatMap(misspellings),
+	misspelt: MISSPELT_WORDS,
 };
 
 export const poolWords = (pool: WordPool) => POOLS[pool];

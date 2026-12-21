@@ -33,8 +33,12 @@ describe("misspelt words", () => {
 		(["floor", "tier1"] as const).flatMap((pool) => poolWords(pool)),
 	);
 
-	it("are never real words", () => {
-		expect(poolWords("misspelt").filter((w) => real.has(w))).toEqual([]);
+	it("are never real words, even ones the game doesn't use itself", () => {
+		const unused = ["eats", "fried", "stain", "clam", "cola", "warp", "spilt"];
+		const wrong = poolWords("misspelt").filter(
+			(w) => real.has(w) || unused.includes(w),
+		);
+		expect(wrong).toEqual([]);
 	});
 
 	it("are one swap of neighbouring letters away from a real word", () => {

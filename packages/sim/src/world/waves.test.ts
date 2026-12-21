@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { CONFIG } from "../config";
+import { CONFIG, type EnemyKind } from "../config";
 import { Tile, tileCenter } from "../map";
 import { angleBetween, angleTo, dist, vec } from "../vec";
 import { spawnEnemy } from "./enemies";
 import type { GameEvent } from "./events";
-import { addPlayer, routeTo } from "./players";
-import { createWorld, drainEvents } from "./state";
+import { addPlayer, faceTowards, routeTo } from "./players";
+import { createWorld, drainEvents, type GameMode } from "./state";
 import { step } from "./step";
 import { arena, DT, player0, quietWorld, run, submit } from "./test-world";
 import { rollEnemy, spawnInterval, startSwarm, swarmSize } from "./waves";
@@ -187,18 +187,32 @@ describe("jammers in a wave", () => {
 describe("a trail of enemies", () => {
 	const { crowd, distance, after } = CONFIG.enemy.trail;
 
+	interface Setup {
+		readonly portalsAt?: number[];
+		readonly mode?: GameMode;
+		readonly kinds?: EnemyKind[];
+	}
+
 	/** A player at x = 12.5 and `count` stunned enemies in a line `gap` tiles behind; portals at the given x along the row. */
-	function trail(count: number, gap: number, portalsAt = [2, 45]) {
+	function trail(
+		count: number,
+		gap: number,
+		{ portalsAt = [2, 45], mode = "single", kinds = ["pincer"] }: Setup = {},
+	) {
 		const rows = Array.from({ length: 12 }, () => ".".repeat(70));
 		const map = { ...arena(rows), portals: portalsAt.map((x) => vec(x, 5)) };
-		const world = quietWorld("single", map);
+		const world = quietWorld(mode, map);
 		const player = addPlayer(world, "p", "P");
 		player.pos = vec(12.5, 5.5);
 		world.wave.nextSpawnAt = Number.POSITIVE_INFINITY;
 		for (let i = 0; i < count; i++)
-			spawnEnemy(world, "pincer", 1, vec(12.5 - gap + i * 0.01, 5.5 + i), {
-				follows: false,
-			}).stunnedUntil = Number.POSITIVE_INFINITY;
+			spawnEnemy(
+				world,
+				kinds[i % kinds.length] ?? "pincer",
+				1,
+				vec(12.5 - gap + i * 0.01, 5.5 + i),
+				{ follows: false },
+			).stunnedUntil = Number.POSITIVE_INFINITY;
 		const runAhead = () => {
 			player.path = routeTo(world, player, { x: 60, y: 5 }) ?? [];
 		};
@@ -206,13 +220,17 @@ describe("a trail of enemies", () => {
 	}
 
 	it("sends a crowd left off-screen behind a running player back, to come out ahead", () => {
-		const { world, runAhead } = trail(crowd, distance - 2, [2, 30]);
+		const { world, runAhead } = trail(crowd, distance - 2, {
+			portalsAt: [2, 30],
+			kinds: ["pincer", "runner"],
+		});
 		runAhead();
 		run(world, after);
 		expect(world.enemies.size).toBe(crowd);
 		run(world, 1);
 		expect(world.enemies.size).toBe(0);
 		expect(world.wave.recalled).toHaveLength(crowd);
+		expect(world.wave.runnersDue).toBe(0);
 	});
 
 	it("leaves them while the player stands still, or the crowd is small", () => {
@@ -226,7 +244,9 @@ describe("a trail of enemies", () => {
 	});
 
 	it("leaves them, and the wave drains, when no portal lies ahead", () => {
-		const { world, runAhead } = trail(crowd, distance - 2, [2]);
+		const { world, runAhead } = trail(crowd, distance - 2, {
+			portalsAt: [2],
+		});
 		const wave = 5;
 		Object.assign(world.wave, {
 			number: wave,
@@ -237,6 +257,48 @@ describe("a trail of enemies", () => {
 		run(world, spawnInterval(wave) + 0.2);
 		expect(world.wave).toMatchObject({ remaining: 0, recalled: [] });
 		expect(world.enemies.size).toBe(crowd + 2);
+	});
+
+	it("judge ahead by where the players run, not where a shot turns them", () => {
+		const { world, player, runAhead } = trail(crowd, distance - 2, {
+			portalsAt: [8],
+		});
+		runAhead();
+		run(world, after + 1);
+		faceTowards(world, player, vec(0.5, 5.5));
+		run(world, DT * 3);
+		expect(world.enemies.size).toBe(crowd);
+	});
+
+	it("leaves them in co-op while anyone types a sticky sentence, even mid-walk", () => {
+		const { world, runAhead } = trail(crowd, distance - 2, {
+			mode: "coop",
+			portalsAt: [2, 30],
+		});
+		const typist = addPlayer(world, "q", "Q");
+		typist.pos = vec(20.5, 6.5);
+		typist.path = routeTo(world, typist, { x: 60, y: 6 }) ?? [];
+		const [word] = typist.floorWords;
+		if (!word) throw new Error("no floor word");
+		typist.sticky = { phase: "sentence", word, endsAt: null };
+		runAhead();
+		run(world, after + 1);
+		expect(world.enemies.size).toBe(crowd);
+	});
+
+	it("keep a recalled enemy back while the players run from every portal, letting new ones pass", () => {
+		const { world, runAhead } = trail(0, 0, { portalsAt: [2] });
+		Object.assign(world.wave, {
+			remaining: 2,
+			recalled: [{ kind: "pincer", tier: 1, wordsLeft: 1 }],
+			nextSpawnAt: world.time,
+		});
+		runAhead();
+		run(world, DT);
+		expect(world.wave).toMatchObject({
+			remaining: 1,
+			recalled: [{ kind: "pincer" }],
+		});
 	});
 
 	it("bring them back with only the words they had left", () => {

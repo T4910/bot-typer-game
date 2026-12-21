@@ -17,14 +17,14 @@ A **hologram** is a runner drawn as a projection, not a kind of its own.
 
 - One word, from the floor pool (3–5 letters). One hit kills it.
 - Speed 2.8 tiles/s. A pincer does 1.4–1.85 and the player 3.2, so you can outrun one but not ignore it.
-- 5 damage, and it dies as it bites, for no score. If you slip away as it snaps, it misses and lives.
+- 5 damage a bite. After its fourth bite it wears out and dies, for no score. A bite you slip away from doesn't count.
 - One you outrun comes back alone out of a nearer portal, not as a new swarm.
 - A swarm takes one place in the wave and enters 0.6 s apart from at least three sides, as seen by the player nearest to each entrance. Where the portals in reach are all on one side, a runner comes out at a word marker instead. A place is a swarm 15% of the time in wave 3 and 25% from wave 4. 3 runners from wave 3, 4 from wave 6, 5 from wave 9.
 - Why those sizes: the median portal is 22 tiles away, so the first runner arrives after about 8 s. A swarm of 4 takes about 7 s to clear at 40 wpm and 10 s at 25 wpm.
 
 ## Jammer
 
-- 3 words, speed 1.0. It stops about 4 tiles from you. From wave 5, one alive at a time. A place is a jammer 5% of the time in wave 5 and 10% from wave 6.
+- 3 words, speed 1.0. It stops about 4 tiles from you. From wave 3, one alive at a time. A place is a jammer 5% of the time in wave 3 and 10% from wave 4. One you outrun comes back as a jammer, from a nearer portal.
 - **Zone:** a circle on the ground that reaches 15 tiles, which is most of the screen, so killing the jammer is the usual way out. While you are inside, Space and Ctrl/Alt+Backspace do nothing. Plain Backspace still removes one letter. Leaving the circle also gets them back.
 - It has no attack of its own; the zone and the holograms are the threat.
 - **Holograms:** one every 4 s while you are in its sight within 12 tiles, at most 3 alive. They are solid like any robot. They don't count towards the wave or the limit on enemies alive. Each has a misspelt word: a real 4–5 letter word with two neighbouring letters swapped (`world` → `wrold`), never a real word itself, and never starting like any other active word.

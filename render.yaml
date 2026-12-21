@@ -16,6 +16,8 @@ services:
       paths:
         - apps/server/**
         - packages/**
+        - package.json
+        - pnpm-workspace.yaml
         - pnpm-lock.yaml
         - render.yaml
 
@@ -39,12 +41,17 @@ services:
       - path: /assets/*
         name: Cache-Control
         value: public, max-age=31536000, immutable
-      - path: /models/*
+      - path: /models/*.glb
+        name: Cache-Control
+        value: public, max-age=86400
+      - path: /models/env/*
         name: Cache-Control
         value: public, max-age=86400
     buildFilter:
       paths:
         - apps/client/**
         - packages/**
+        - package.json
+        - pnpm-workspace.yaml
         - pnpm-lock.yaml
         - render.yaml

@@ -42,7 +42,9 @@ describe("swarms", () => {
 			return new Set(Array.from({ length: 200 }, () => rollEnemy(world).kind));
 		};
 		expect(kindsIn(2)).toEqual(new Set(["pincer", "gunner"]));
-		expect(kindsIn(3)).toEqual(new Set(["pincer", "gunner", "runner"]));
+		expect(kindsIn(3)).toEqual(
+			new Set(["pincer", "gunner", "runner", "jammer"]),
+		);
 	});
 
 	it("take one place in the wave", () => {
@@ -135,14 +137,17 @@ describe("swarms", () => {
 });
 
 describe("jammers in a wave", () => {
-	it("come from wave 5 on, one alive at a time", () => {
-		const { world } = swarmWorld(4);
+	it("come from wave 3 on, one alive or on its way back at a time", () => {
+		const { world } = swarmWorld(2);
 		const rolls = () =>
 			Array.from({ length: 300 }, () => rollEnemy(world).kind);
 		expect(rolls()).not.toContain("jammer");
-		world.wave.number = 5;
+		world.wave.number = 3;
 		expect(rolls()).toContain("jammer");
-		spawnEnemy(world, "jammer", 1, vec(1.5, 1.5));
+		const jammer = spawnEnemy(world, "jammer", 1, vec(1.5, 1.5));
+		expect(rolls()).not.toContain("jammer");
+		world.enemies.delete(jammer.id);
+		world.wave.recalled.push({ kind: "jammer", tier: 1 });
 		expect(rolls()).not.toContain("jammer");
 	});
 
@@ -156,7 +161,7 @@ describe("jammers in a wave", () => {
 		expect(world.wave.remaining).toBe(0);
 	});
 
-	it("return to the wave when outrun, without their holograms", () => {
+	it("come back as jammers when outrun, without their holograms", () => {
 		const { world } = swarmWorld(5);
 		Object.assign(world.wave, {
 			runnersDue: 0,
@@ -170,6 +175,10 @@ describe("jammers in a wave", () => {
 		step(world, DT);
 		expect(world.enemies.size).toBe(0);
 		expect(world.wave).toMatchObject({ remaining: 1, runnersDue: 0 });
+		player0(world).pos = vec(20.5, 20.5);
+		world.wave.nextSpawnAt = world.time;
+		step(world, DT);
+		expect([...world.enemies.values()].map((e) => e.kind)).toEqual(["jammer"]);
 	});
 });
 

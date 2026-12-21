@@ -249,7 +249,13 @@ describe("titans in a wave", () => {
 		world.wave.nextSpawnAt = Number.POSITIVE_INFINITY;
 		step(world, DT);
 		expect(world.enemies.size).toBe(0);
-		expect(world.wave).toMatchObject({ remaining: 1, titanDue: true });
+		expect(world.wave).toMatchObject({
+			remaining: 1,
+			recalled: [{ kind: "titan", tier: 3 }],
+		});
+		world.wave.nextSpawnAt = world.time;
+		step(world, DT);
+		expect(only(world).kind).toBe("titan");
 	});
 
 	it.each([1, 2, 3, 4, 5, 6])(

@@ -146,7 +146,7 @@ export const CONFIG = {
 			minAngle: Math.PI / 3,
 		},
 		titan: { fromWave: 7, every: 3, clearance: 2.2 },
-		jammerShare: { fromWave: 5, perWave: 0.05, max: 0.1 },
+		jammerShare: { fromWave: 3, perWave: 0.05, max: 0.1 },
 		tier2: { fromWave: 3, perWave: 0.15, max: 0.6 },
 		tier3: { fromWave: 5, perWave: 0.06, max: 0.3 },
 		portalClearance: 0.9,

@@ -95,6 +95,8 @@ export interface WaveState {
 	nextRunnerAt: number;
 	/** Where the latest swarm has come out so far. */
 	swarmEntrances: Vec[];
+	/** Enemies the players outran, waiting to come back as they were. */
+	recalled: { readonly kind: EnemyKind; readonly tier: Tier }[];
 	/** Whether the wave's last place is still kept for its titan. */
 	titanDue: boolean;
 	nextWaveAt: number | null;
@@ -168,6 +170,7 @@ export function createWorld({ seed, mode, map: custom }: WorldOptions): World {
 			runnersDue: 0,
 			nextRunnerAt: 0,
 			swarmEntrances: [],
+			recalled: [],
 			titanDue: false,
 			nextWaveAt: CONFIG.wave.firstWaveDelay,
 		},

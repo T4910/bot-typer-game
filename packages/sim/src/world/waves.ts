@@ -34,8 +34,8 @@ export function swarmSize(wave: number): number {
 	return Math.min(maxSize, size + Math.max(0, grown));
 }
 
-const hasJammer = (world: World) =>
-	[...world.enemies.values()].some((e) => e.kind === "jammer");
+const hasJammer = ({ enemies, wave }: World) =>
+	[...enemies.values(), ...wave.recalled].some((e) => e.kind === "jammer");
 
 export function rollEnemy(world: World): { kind: EnemyKind; tier: Tier } {
 	const wave = world.wave.number;
@@ -152,16 +152,19 @@ export const hasTitan = (wave: number) =>
 	wave >= WAVE.titan.fromWave &&
 	(wave - WAVE.titan.fromWave) % WAVE.titan.every === 0;
 
-/** Enemies the players have outrun go back into the wave, to come out of a nearer portal. */
+/** Enemies the players have outrun go back into the wave, to come out of a nearer portal as they were. */
 function recallStrays(world: World) {
 	for (const enemy of world.enemies.values()) {
 		if (distanceToPlayers(world, enemy.pos) <= CONFIG.enemy.recallDistance)
 			continue;
 		removeEnemy(world, enemy);
 		if (enemy.projectedBy !== null) continue;
-		if (enemy.kind === "runner") world.wave.runnersDue++;
-		else world.wave.remaining++;
-		if (enemy.kind === "titan") world.wave.titanDue = true;
+		const { kind, tier } = enemy;
+		if (kind === "runner") world.wave.runnersDue++;
+		else {
+			world.wave.remaining++;
+			world.wave.recalled.push({ kind, tier });
+		}
 	}
 }
 
@@ -211,12 +214,17 @@ function spawnNext(world: World) {
 		WAVE.maxAliveBase + WAVE.maxAlivePerPlayer * world.players.size;
 	const isDue = wave.remaining > 0 && world.time >= wave.nextSpawnAt;
 	if (!isDue || realEnemies(world) + wave.runnersDue >= maxAlive) return;
-	const isTitan = wave.titanDue && wave.remaining === 1;
+	const [returning] = wave.recalled;
+	const isTitanPlace = wave.titanDue && wave.remaining === 1;
+	const isTitan = returning ? returning.kind === "titan" : isTitanPlace;
 	const entrance = isTitan
 		? titanEntrance(world)
 		: (freeOf(world, portalsInPlay(world))[0] ?? null);
 	if (!entrance) return;
-	if (isTitan) {
+	if (returning) {
+		wave.recalled.shift();
+		spawnEnemy(world, returning.kind, returning.tier, entrance);
+	} else if (isTitanPlace) {
 		spawnEnemy(world, "titan", 3, entrance);
 		wave.titanDue = false;
 	} else spawnRolled(world, entrance);

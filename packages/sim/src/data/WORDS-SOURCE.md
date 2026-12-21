@@ -17,5 +17,5 @@ words of `words.json`, in the same order. Swaps that spell a real word are left
 out, checked against ENABLE (public domain), the full `google-10000-english`
 list with its swear words, `words_alpha.txt` (https://github.com/dwyl/english-words),
 and the system's Webster's 2nd and proper names. So are swaps that start like
-`pause` or `sticky`, or look like a swear word. Rebuild it when `words.json`
+`pause` or `sticky`, look like a swear word, or read as a name. Rebuild it when `words.json`
 changes.

@@ -26,6 +26,7 @@ export async function joinCoop(request: RoomRequest, name: string) {
 		});
 		if (!isCurrent()) return;
 		const { connect } = await import("./connect");
+		if (!isCurrent()) return;
 		const leave = await connect(request, name, {
 			onNewRun: (link) => {
 				if (isCurrent()) app.startCoop(link);

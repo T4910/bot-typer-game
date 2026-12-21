@@ -13,5 +13,5 @@ export function followPlayer(world: World) {
 	);
 	if (here.x === center.x && here.y === center.y) return;
 	world.map = endlessCity(map.seed, player.pos);
-	world.flow = null;
+	world.flow.clear();
 }

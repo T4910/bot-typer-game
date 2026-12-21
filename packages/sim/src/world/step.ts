@@ -1,6 +1,7 @@
 import { separateBodies } from "./bodies";
 import { updateBullets } from "./bullets";
 import { updateEnemies } from "./enemies";
+import { updateHusks } from "./husks";
 import { endIfEveryoneIsDown, updatePlayers } from "./players";
 import type { World } from "./state";
 import { followPlayer } from "./terrain";
@@ -13,6 +14,7 @@ export function step(world: World, dt: number) {
 	updatePlayers(world, dt);
 	updateEnemies(world, dt);
 	updateBullets(world, dt);
+	updateHusks(world);
 	separateBodies(world);
 	updateWaves(world);
 	endIfEveryoneIsDown(world);

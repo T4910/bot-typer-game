@@ -1,11 +1,20 @@
 import { CONFIG, type EnemyKind, type Tier } from "../config";
-import { hasLineOfSight, tileCenter, tileIndex, tileOf } from "../map";
+import {
+	type GameMap,
+	hasLineOfSight,
+	isWalkable,
+	type TileCoord,
+	tileCenter,
+	tileIndex,
+	tileOf,
+} from "../map";
 import { distanceField, downhill, uphill } from "../path";
 import { angleTo, dist, type Vec, vec } from "../vec";
 import type { WordPool } from "../words";
 import { enemyRadius, moveTowards, pushAway, resolveWalls } from "./bodies";
 import { fireBullet } from "./bullets";
 import type { DamageSource } from "./events";
+import { groundFor } from "./ground";
 import { damagePlayer } from "./players";
 import {
 	alivePlayers,
@@ -32,12 +41,17 @@ function wordPool(
 	return kind === "runner" ? "floor" : POOL_BY_TIER[tier];
 }
 
+interface Origin {
+	readonly projectedBy?: string | null;
+	readonly releasedFrom?: Vec | null;
+}
+
 export function spawnEnemy(
 	world: World,
 	kind: EnemyKind,
 	tier: Tier,
 	pos: Vec,
-	projectedBy: string | null = null,
+	{ projectedBy = null, releasedFrom = null }: Origin = {},
 ): Enemy {
 	const enemy: Enemy = {
 		id: newId(world, "e"),
@@ -59,6 +73,7 @@ export function spawnEnemy(
 		type: "enemySpawned",
 		enemyId: enemy.id,
 		projectedBy,
+		releasedFrom,
 		pos: vec(pos.x, pos.y),
 	});
 	return enemy;
@@ -93,6 +108,13 @@ export function destroyEnemy(world: World, enemy: Enemy, by: Player | null) {
 		pos: vec(enemy.pos.x, enemy.pos.y),
 		playerId: by?.id ?? null,
 	});
+	if (enemy.kind === "titan") {
+		world.husks.push({
+			pos: vec(enemy.pos.x, enemy.pos.y),
+			facing: enemy.facing,
+			opensAt: world.time + CONFIG.enemy.titan.opensAfter,
+		});
+	}
 }
 
 /** Removes one word; returns true if that was the enemy's last word. */
@@ -115,24 +137,34 @@ export function hitEnemy(
 			until: world.time + CONFIG.enemy.stun + recovery,
 		};
 	}
-	pushAway(enemy.pos, shooter.pos, CONFIG.enemy.knockback);
-	resolveWalls(world, enemy.pos, enemyRadius(enemy.kind));
+	pushAway(enemy.pos, shooter.pos, CONFIG.enemy[enemy.kind].knockback);
+	resolveWalls(groundFor(world.map, enemy.kind), enemy.pos);
 	return false;
 }
 
-function chaseField(world: World): Float64Array {
-	const sources = alivePlayers(world).map((p) => tileOf(p.pos));
-	const key = sources
-		.map((t) => tileIndex(world.map, t))
+/** How far from a player, in tiles, to look for ground when the player is somewhere the enemy can't stand. */
+const NEARBY = 2;
+
+function groundNear(map: GameMap, t: TileCoord): TileCoord[] {
+	if (isWalkable(map, t.x, t.y)) return [t];
+	const side = Array.from({ length: 2 * NEARBY + 1 }, (_, i) => i - NEARBY);
+	return side
+		.flatMap((dy) => side.map((dx) => vec(t.x + dx, t.y + dy)))
+		.filter(({ x, y }) => isWalkable(map, x, y));
+}
+
+function chaseField(world: World, map: GameMap): Float64Array {
+	const players = alivePlayers(world).map((p) => tileOf(p.pos));
+	const key = players
+		.map((t) => tileIndex(map, t))
 		.sort()
 		.join(",");
-	if (world.flow?.key !== key) {
-		world.flow = {
-			key,
-			field: distanceField(world.map, sources, CONFIG.enemy.chaseWalk),
-		};
-	}
-	return world.flow.field;
+	const known = world.flow.get(map);
+	if (known?.key === key) return known.field;
+	const sources = players.flatMap((t) => groundNear(map, t));
+	const field = distanceField(map, sources, CONFIG.enemy.chaseWalk);
+	world.flow.set(map, { key, field });
+	return field;
 }
 
 function nearestPlayer(world: World, from: Vec): Player | null {
@@ -152,7 +184,6 @@ type Behaviour = (
 	world: World,
 	enemy: Enemy,
 	target: Player,
-	field: Float64Array,
 	dt: number,
 ) => void;
 
@@ -161,18 +192,18 @@ const BEHAVIOURS: Record<EnemyKind, Behaviour> = {
 	gunner: updateGunner,
 	runner: updateRunner,
 	jammer: updateJammer,
+	titan: updateTitan,
 };
 
 export function updateEnemies(world: World, dt: number) {
 	if (alivePlayers(world).length === 0) return;
-	const field = chaseField(world);
 	for (const enemy of world.enemies.values()) {
 		const target = nearestPlayer(world, enemy.pos);
 		if (target === null) continue;
 		if (enemy.attack.phase === "cooldown" && world.time >= enemy.attack.until) {
 			enemy.attack = { phase: "ready" };
 		}
-		BEHAVIOURS[enemy.kind](world, enemy, target, field, dt);
+		BEHAVIOURS[enemy.kind](world, enemy, target, dt);
 	}
 }
 
@@ -186,68 +217,42 @@ function advance(world: World, enemy: Enemy, towards: Vec, dt: number) {
 function followField(
 	world: World,
 	enemy: Enemy,
-	field: Float64Array,
 	direction: "towards" | "away",
 	dt: number,
 ) {
+	const { map } = groundFor(world.map, enemy.kind);
+	const field = chaseField(world, map);
 	const here = tileOf(enemy.pos);
 	const next =
 		direction === "towards"
-			? downhill(world.map, field, here)
-			: uphill(world.map, field, here);
+			? downhill(map, field, here)
+			: uphill(map, field, here);
 	if (next !== null) advance(world, enemy, tileCenter(next), dt);
 }
 
-function updatePincer(
-	world: World,
-	enemy: Enemy,
-	target: Player,
-	field: Float64Array,
-	dt: number,
-) {
-	chaseAndStrike(world, enemy, CONFIG.enemy.pincer, "claw", target, field, dt);
+function updatePincer(world: World, enemy: Enemy, target: Player, dt: number) {
+	chaseAndStrike(world, enemy, CONFIG.enemy.pincer, "claw", target, dt);
 }
 
-function updateRunner(
-	world: World,
-	enemy: Enemy,
-	target: Player,
-	field: Float64Array,
-	dt: number,
-) {
+function updateRunner(world: World, enemy: Enemy, target: Player, dt: number) {
 	const config = CONFIG.enemy.runner;
 	if (enemy.projectedBy !== null && gapTo(enemy, target) <= config.reach) {
 		removeEnemy(world, enemy);
 		return;
 	}
-	const hasBitten = chaseAndStrike(
-		world,
-		enemy,
-		config,
-		"bite",
-		target,
-		field,
-		dt,
-	);
-	if (hasBitten) destroyEnemy(world, enemy, null);
+	const bite = chaseAndStrike(world, enemy, config, "bite", target, dt);
+	if (bite === "hit") destroyEnemy(world, enemy, null);
 }
 
 const gapTo = (enemy: Enemy, target: Player) =>
 	dist(enemy.pos, target.pos) - enemyRadius(enemy.kind) - CONFIG.player.radius;
 
-function updateJammer(
-	world: World,
-	enemy: Enemy,
-	target: Player,
-	field: Float64Array,
-	dt: number,
-) {
+function updateJammer(world: World, enemy: Enemy, target: Player, dt: number) {
 	const { standOff, projectRange, projectEvery, maxHolograms } =
 		CONFIG.enemy.jammer;
 	const range = dist(enemy.pos, target.pos);
 	const inSight = hasLineOfSight(world.map, enemy.pos, target.pos);
-	if (range > standOff || !inSight)
-		followField(world, enemy, field, "towards", dt);
+	if (range > standOff || !inSight) followField(world, enemy, "towards", dt);
 	else enemy.facing = angleTo(enemy.pos, target.pos);
 
 	const canProject =
@@ -260,103 +265,118 @@ function updateJammer(
 	enemy.attack = { phase: "cooldown", until: world.time + projectEvery };
 	const at = vec(enemy.pos.x, enemy.pos.y);
 	moveTowards(at, target.pos, enemyRadius("jammer") + enemyRadius("runner"));
-	spawnEnemy(world, "runner", 1, at, enemy.id);
+	spawnEnemy(world, "runner", 1, at, { projectedBy: enemy.id });
 }
 
-type Melee = (typeof CONFIG.enemy)["pincer" | "runner"];
+type Melee = (typeof CONFIG.enemy)["pincer" | "runner" | "titan"];
 
-/** Returns true on the tick a strike lands. */
+/** Returns how a strike went on the tick it lands, and null on every other. */
 function chaseAndStrike(
 	world: World,
 	enemy: Enemy,
 	config: Melee,
 	source: DamageSource,
 	target: Player,
-	field: Float64Array,
 	dt: number,
-): boolean {
-	const gap = gapTo(enemy, target);
-
+): "hit" | "miss" | null {
 	if (enemy.attack.phase === "windup") {
-		if (world.time < enemy.attack.until) return false;
-		const lands = gap <= config.hitReach;
-		if (lands) {
-			damagePlayer(
-				world,
-				target,
-				config.damage,
-				source,
-				enemy.pos,
-				config.playerKnockback,
-			);
-		}
+		if (world.time < enemy.attack.until) return null;
 		enemy.attack = { phase: "cooldown", until: world.time + config.cooldown };
-		return lands;
+		return strike(world, enemy, config, source, target);
 	}
 
-	if (gap <= config.reach) {
+	if (gapTo(enemy, target) <= config.reach) {
 		enemy.facing = angleTo(enemy.pos, target.pos);
 		if (enemy.attack.phase === "ready" && world.time >= enemy.stunnedUntil) {
 			enemy.attack = { phase: "windup", until: world.time + config.windup };
 			emit(world, { type: "strikeStart", enemyId: enemy.id });
 		}
-		return false;
+		return null;
 	}
 
-	const close =
-		dist(enemy.pos, target.pos) <= CONFIG.enemy.directChaseRange &&
-		hasLineOfSight(world.map, enemy.pos, target.pos);
-	if (close) advance(world, enemy, target.pos, dt);
-	else followField(world, enemy, field, "towards", dt);
-	return false;
+	approach(world, enemy, target, dt);
+	return null;
 }
 
-function updateGunner(
+function approach(world: World, enemy: Enemy, target: Player, dt: number) {
+	const { map } = groundFor(world.map, enemy.kind);
+	const close =
+		dist(enemy.pos, target.pos) <= CONFIG.enemy.directChaseRange &&
+		hasLineOfSight(map, enemy.pos, target.pos);
+	if (close) advance(world, enemy, target.pos, dt);
+	else followField(world, enemy, "towards", dt);
+}
+
+function strike(
 	world: World,
 	enemy: Enemy,
+	config: Melee,
+	source: DamageSource,
 	target: Player,
-	field: Float64Array,
-	dt: number,
-) {
-	const config = CONFIG.enemy.gunner;
-	const attack = enemy.attack;
+): "hit" | "miss" {
+	const { damage, playerKnockback, hitReach, hitsEveryone } = config;
+	const aimedAt = hitsEveryone ? alivePlayers(world) : [target];
+	const struck = aimedAt.filter((p) => gapTo(enemy, p) <= hitReach);
+	for (const player of struck)
+		damagePlayer(world, player, damage, source, enemy.pos, playerKnockback);
+	return struck.length > 0 ? "hit" : "miss";
+}
 
-	if (attack.phase === "aiming") {
-		if (world.time < attack.until) return;
-		fireBullet(world, enemy, attack.aimAt);
-		enemy.attack = { phase: "cooldown", until: world.time + config.cooldown };
+/** Shoots from afar without breaking stride, and slams whoever is near. */
+function updateTitan(world: World, enemy: Enemy, target: Player, dt: number) {
+	const config = CONFIG.enemy.titan;
+	if (takeAim(world, enemy, config.gun, target)) {
+		if (gapTo(enemy, target) > config.reach) approach(world, enemy, target, dt);
 		return;
+	}
+	const slam = chaseAndStrike(world, enemy, config, "slam", target, dt);
+	if (slam !== null) emit(world, { type: "slammed", enemyId: enemy.id });
+}
+
+type Gun = typeof CONFIG.enemy.gunner | typeof CONFIG.enemy.titan.gun;
+
+/** Aims and fires whenever it can; returns true while it is busy with that. */
+function takeAim(
+	world: World,
+	enemy: Enemy,
+	gun: Gun,
+	target: Player,
+): boolean {
+	const { attack } = enemy;
+	if (attack.phase === "aiming") {
+		if (world.time < attack.until) return true;
+		fireBullet(world, enemy, attack.aimAt);
+		enemy.attack = { phase: "cooldown", until: world.time + gun.cooldown };
+		return true;
 	}
 
 	const range = dist(enemy.pos, target.pos);
-	const inSight = hasLineOfSight(world.map, enemy.pos, target.pos);
-	const inBand = range >= config.minRange && range <= config.maxRange;
-
-	if (
-		inSight &&
-		inBand &&
+	const canAim =
 		attack.phase === "ready" &&
-		world.time >= enemy.stunnedUntil
-	) {
-		const aimAt = vec(target.pos.x, target.pos.y);
-		enemy.facing = angleTo(enemy.pos, aimAt);
-		enemy.attack = {
-			phase: "aiming",
-			until: world.time + config.aimTime,
-			aimAt,
-		};
-		emit(world, {
-			type: "aimStart",
-			enemyId: enemy.id,
-			from: vec(enemy.pos.x, enemy.pos.y),
-			to: aimAt,
-		});
-		return;
-	}
+		world.time >= enemy.stunnedUntil &&
+		range >= gun.minRange &&
+		range <= gun.maxRange &&
+		hasLineOfSight(world.map, enemy.pos, target.pos);
+	if (!canAim) return false;
+	const aimAt = vec(target.pos.x, target.pos.y);
+	enemy.facing = angleTo(enemy.pos, aimAt);
+	enemy.attack = { phase: "aiming", until: world.time + gun.aimTime, aimAt };
+	emit(world, {
+		type: "aimStart",
+		enemyId: enemy.id,
+		from: vec(enemy.pos.x, enemy.pos.y),
+		to: aimAt,
+	});
+	return true;
+}
 
+function updateGunner(world: World, enemy: Enemy, target: Player, dt: number) {
+	const config = CONFIG.enemy.gunner;
+	if (takeAim(world, enemy, config, target)) return;
+	const range = dist(enemy.pos, target.pos);
+	const inSight = hasLineOfSight(world.map, enemy.pos, target.pos);
 	if (!inSight || range > config.maxRange)
-		followField(world, enemy, field, "towards", dt);
-	else if (range < config.minRange)
-		followField(world, enemy, field, "away", dt);
+		followField(world, enemy, "towards", dt);
+	else if (range < config.minRange) followField(world, enemy, "away", dt);
 	else enemy.facing = angleTo(enemy.pos, target.pos);
 }

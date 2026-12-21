@@ -60,7 +60,7 @@ describe("shooting enemies", () => {
 		addPlayer(world, "p", "P");
 		const enemy = spawnEnemy(world, "pincer", 1, vec(8.5, 5.5));
 		submit(world, "p", enemy.words[0]);
-		expect(enemy.pos.x).toBeCloseTo(8.5 + CONFIG.enemy.knockback);
+		expect(enemy.pos.x).toBeCloseTo(8.5 + CONFIG.enemy.pincer.knockback);
 		expect(snapshot(world, "p").enemies[0]?.stunned).toBe(true);
 	});
 

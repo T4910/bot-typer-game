@@ -4,6 +4,7 @@ import { findPath, neighbours } from "../path";
 import { angleTo, dist, type Vec, vec } from "../vec";
 import { moveTowards, pushAway, resolveWalls } from "./bodies";
 import type { DamageSource } from "./events";
+import { groundFor } from "./ground";
 import { emit, type Player, type World } from "./state";
 import { pickSharedWords, refreshFloorWords } from "./vocabulary";
 
@@ -139,7 +140,7 @@ export function damagePlayer(
 	});
 	if (knockback > 0) {
 		pushAway(player.pos, from, knockback);
-		resolveWalls(world, player.pos, CONFIG.player.radius);
+		resolveWalls(groundFor(world.map, "player"), player.pos);
 	}
 	if (player.hp === 0) downPlayer(world, player);
 }

@@ -26,13 +26,13 @@ export const CONFIG = {
 	},
 
 	enemy: {
-		knockback: 0.4,
 		stun: 0.25,
 		directChaseRange: 3,
 		recallDistance: 31,
 		chaseWalk: 45,
 		pincer: {
 			words: 3,
+			knockback: 0.4,
 			radius: 0.42,
 			speed: { 1: 1.4, 2: 1.6, 3: 1.85 },
 			reach: 0.15,
@@ -41,10 +41,12 @@ export const CONFIG = {
 			cooldown: 0.9,
 			interruptedCooldown: 0,
 			damage: 10,
+			hitsEveryone: false,
 			playerKnockback: 0.35,
 		},
 		gunner: {
 			words: 3,
+			knockback: 0.4,
 			radius: 0.4,
 			speed: { 1: 1.2, 2: 1.3, 3: 1.4 },
 			minRange: 3.5,
@@ -55,6 +57,7 @@ export const CONFIG = {
 		},
 		jammer: {
 			words: 3,
+			knockback: 0.4,
 			radius: 0.42,
 			speed: { 1: 1.0, 2: 1.0, 3: 1.0 },
 			standOff: 4,
@@ -66,6 +69,7 @@ export const CONFIG = {
 		},
 		runner: {
 			words: 1,
+			knockback: 0.4,
 			radius: 0.25,
 			speed: { 1: 2.8, 2: 2.8, 3: 2.8 },
 			reach: 0.15,
@@ -74,7 +78,27 @@ export const CONFIG = {
 			cooldown: 0.4,
 			interruptedCooldown: 0,
 			damage: 5,
+			hitsEveryone: false,
 			playerKnockback: 0,
+		},
+		titan: {
+			words: 5,
+			knockback: 0,
+			radius: 1.45,
+			speed: { 1: 0.8, 2: 0.8, 3: 0.8 },
+			reach: 0.4,
+			hitReach: 1.2,
+			windup: 0.8,
+			cooldown: 1.5,
+			interruptedCooldown: 1.0,
+			damage: 25,
+			hitsEveryone: true,
+			playerKnockback: 0.6,
+			gun: { minRange: 4, maxRange: 9, aimTime: 1.0, cooldown: 2.5 },
+			passengers: ["pincer", "pincer", "pincer", "pincer", "gunner"],
+			passengerStun: 1.5,
+			opensAfter: 1.55,
+			landing: { distance: 2.4, reach: 4, clearance: 0.9 },
 		},
 	},
 
@@ -104,6 +128,7 @@ export const CONFIG = {
 			sides: 3,
 			minAngle: Math.PI / 3,
 		},
+		titan: { fromWave: 7, every: 3, clearance: 2.2 },
 		jammerShare: { fromWave: 5, perWave: 0.05, max: 0.1 },
 		tier2: { fromWave: 3, perWave: 0.15, max: 0.6 },
 		tier3: { fromWave: 5, perWave: 0.06, max: 0.3 },
@@ -126,4 +151,4 @@ export const CONFIG = {
 } as const;
 
 export type Tier = 1 | 2 | 3;
-export type EnemyKind = "pincer" | "gunner" | "runner" | "jammer";
+export type EnemyKind = "pincer" | "gunner" | "runner" | "jammer" | "titan";

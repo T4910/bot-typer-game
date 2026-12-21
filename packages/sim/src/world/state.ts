@@ -66,6 +66,13 @@ export interface Bullet {
 	pos: Vec;
 }
 
+/** A dead titan that has yet to break open. */
+export interface Husk {
+	readonly pos: Vec;
+	readonly facing: number;
+	readonly opensAt: number;
+}
+
 export interface WaveState {
 	number: number;
 	remaining: number;
@@ -75,7 +82,14 @@ export interface WaveState {
 	nextRunnerAt: number;
 	/** Where the latest swarm has come out so far. */
 	swarmEntrances: Vec[];
+	/** Whether the wave's last place is still kept for its titan. */
+	titanDue: boolean;
 	nextWaveAt: number | null;
+}
+
+export interface Flow {
+	readonly key: string;
+	readonly field: Float64Array;
 }
 
 export interface World {
@@ -88,9 +102,11 @@ export interface World {
 	readonly players: Map<string, Player>;
 	readonly enemies: Map<string, Enemy>;
 	readonly bullets: Map<string, Bullet>;
+	husks: Husk[];
 	nextId: number;
 	events: GameEvent[];
-	flow: { readonly key: string; readonly field: Float64Array } | null;
+	/** Walking distances to the players, for each map that enemies walk on. */
+	readonly flow: Map<GameMap, Flow>;
 	/** Where each robot last stood clear of everyone, keyed by `enemy:<id>` / `player:<id>`. */
 	clearPositions: Map<string, Vec>;
 }
@@ -139,14 +155,16 @@ export function createWorld({ seed, mode, map: custom }: WorldOptions): World {
 			runnersDue: 0,
 			nextRunnerAt: 0,
 			swarmEntrances: [],
+			titanDue: false,
 			nextWaveAt: CONFIG.wave.firstWaveDelay,
 		},
 		players: new Map(),
 		enemies: new Map(),
 		bullets: new Map(),
+		husks: [],
 		nextId: 1,
 		events: [],
-		flow: null,
+		flow: new Map(),
 		clearPositions: new Map(),
 	};
 }

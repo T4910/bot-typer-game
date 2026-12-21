@@ -150,7 +150,7 @@ describe("jammers in a wave", () => {
 		const { world } = swarmWorld(4);
 		Object.assign(world.wave, { runnersDue: 0, remaining: 1 });
 		for (let i = 0; i < 20; i++)
-			spawnEnemy(world, "runner", 1, vec(30.5, 20.5), "e0");
+			spawnEnemy(world, "runner", 1, vec(30.5, 20.5), { projectedBy: "e0" });
 		world.wave.nextSpawnAt = world.time;
 		step(world, DT);
 		expect(world.wave.remaining).toBe(0);
@@ -163,7 +163,9 @@ describe("jammers in a wave", () => {
 			nextSpawnAt: Number.POSITIVE_INFINITY,
 		});
 		const jammer = spawnEnemy(world, "jammer", 1, vec(39.5, 39.5));
-		spawnEnemy(world, "runner", 1, vec(38.5, 39.5), jammer.id);
+		spawnEnemy(world, "runner", 1, vec(38.5, 39.5), {
+			projectedBy: jammer.id,
+		});
 		player0(world).pos = vec(0.5, 0.5);
 		step(world, DT);
 		expect(world.enemies.size).toBe(0);

@@ -9,7 +9,7 @@ export const COOP_ROOM = "coop";
 export const DEFAULT_PORT = 2567;
 export const MAX_PLAYERS = 4;
 /** Raise it with any change that an already open page would not understand. */
-export const PROTOCOL_VERSION = 3;
+export const PROTOCOL_VERSION = 4;
 /** The error code for joining with another version. */
 export const VERSION_MISMATCH = 4426;
 

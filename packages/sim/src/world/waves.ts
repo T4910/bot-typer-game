@@ -1,7 +1,8 @@
 import { CONFIG, type EnemyKind, type Tier } from "../config";
-import { type TileCoord, tileCenter } from "../map";
+import { isWalkable, type TileCoord, tileCenter } from "../map";
 import { angleBetween, angleTo, dist, type Vec } from "../vec";
 import { removeEnemy, spawnEnemy } from "./enemies";
+import { groundFor } from "./ground";
 import { alivePlayers, emit, type World } from "./state";
 
 const { wave: WAVE } = CONFIG;
@@ -85,14 +86,16 @@ function portalsInPlay(world: World): Vec[] {
 	return [];
 }
 
-/** The entrances nobody is standing in, in random order. */
-function freeOf(world: World, entrances: Vec[]): Vec[] {
+/** The entrances with nobody in or near them, in random order. */
+function freeOf(
+	world: World,
+	entrances: Vec[],
+	clearance: number = WAVE.portalClearance,
+): Vec[] {
 	const bodies = [...world.enemies.values(), ...world.players.values()];
 	return world.rng
 		.shuffle(entrances)
-		.filter((at) =>
-			bodies.every((b) => dist(b.pos, at) >= WAVE.portalClearance),
-		);
+		.filter((at) => bodies.every((b) => dist(b.pos, at) >= clearance));
 }
 
 /** The smallest angle, as the player nearest to `entrance` sees it, between it and any of `others`. */
@@ -128,6 +131,27 @@ function swarmEntrance(world: World): Vec | null {
 	return slot ?? portal?.at ?? null;
 }
 
+/** A titan needs room around it: the nearest portal that has some, or else a word slot. */
+function titanEntrance(world: World): Vec | null {
+	const { map } = groundFor(world.map, "titan");
+	const { portals, slots } = world.map;
+	for (const tiles of [portals, slots]) {
+		const roomy = tiles.filter((t) => isWalkable(map, t.x, t.y));
+		const found = entrancesIn(world, roomy, WAVE.portalDistance.min);
+		const [entrance] = freeOf(
+			world,
+			found.slice(0, WAVE.portalChoices),
+			WAVE.titan.clearance,
+		);
+		if (entrance) return entrance;
+	}
+	return null;
+}
+
+export const hasTitan = (wave: number) =>
+	wave >= WAVE.titan.fromWave &&
+	(wave - WAVE.titan.fromWave) % WAVE.titan.every === 0;
+
 /** Enemies the players have outrun go back into the wave, to come out of a nearer portal. */
 function recallStrays(world: World) {
 	for (const enemy of world.enemies.values()) {
@@ -137,6 +161,7 @@ function recallStrays(world: World) {
 		if (enemy.projectedBy !== null) continue;
 		if (enemy.kind === "runner") world.wave.runnersDue++;
 		else world.wave.remaining++;
+		if (enemy.kind === "titan") world.wave.titanDue = true;
 	}
 }
 
@@ -151,7 +176,8 @@ export function updateWaves(world: World) {
 		wave.nextWaveAt === null &&
 		wave.remaining === 0 &&
 		wave.runnersDue === 0 &&
-		world.enemies.size === 0;
+		world.enemies.size === 0 &&
+		world.husks.length === 0;
 	if (cleared) {
 		emit(world, { type: "waveCleared", wave: wave.number });
 		wave.nextWaveAt = world.time + WAVE.breakTime;
@@ -160,6 +186,7 @@ export function updateWaves(world: World) {
 	if (wave.nextWaveAt !== null && world.time >= wave.nextWaveAt) {
 		wave.number++;
 		wave.remaining = waveSize(wave.number, players);
+		wave.titanDue = hasTitan(wave.number);
 		wave.nextSpawnAt = world.time;
 		wave.nextWaveAt = null;
 		emit(world, { type: "waveStarted", wave: wave.number });
@@ -182,13 +209,23 @@ function spawnNext(world: World) {
 		WAVE.maxAliveBase + WAVE.maxAlivePerPlayer * world.players.size;
 	const isDue = wave.remaining > 0 && world.time >= wave.nextSpawnAt;
 	if (!isDue || realEnemies(world) + wave.runnersDue >= maxAlive) return;
-	const [portal] = freeOf(world, portalsInPlay(world));
-	if (!portal) return;
-	const { kind, tier } = rollEnemy(world);
-	if (kind === "runner") startSwarm(world);
-	else spawnEnemy(world, kind, tier, portal);
+	const isTitan = wave.titanDue && wave.remaining === 1;
+	const entrance = isTitan
+		? titanEntrance(world)
+		: (freeOf(world, portalsInPlay(world))[0] ?? null);
+	if (!entrance) return;
+	if (isTitan) {
+		spawnEnemy(world, "titan", 3, entrance);
+		wave.titanDue = false;
+	} else spawnRolled(world, entrance);
 	wave.remaining--;
 	wave.nextSpawnAt = world.time + spawnInterval(wave.number);
+}
+
+function spawnRolled(world: World, entrance: Vec) {
+	const { kind, tier } = rollEnemy(world);
+	if (kind === "runner") startSwarm(world);
+	else spawnEnemy(world, kind, tier, entrance);
 }
 
 export function startSwarm({ wave }: World) {

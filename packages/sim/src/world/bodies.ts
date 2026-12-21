@@ -2,9 +2,12 @@ import { CONFIG, type EnemyKind } from "../config";
 import { isInside, isWalkable, tileAt, tileCenter, tileOf } from "../map";
 import { distanceField } from "../path";
 import type { Vec } from "../vec";
+import { type Ground, groundFor } from "./ground";
 import { alivePlayers, type World } from "./state";
 
+const PLAYER_PUSH_SHARE = 0.3;
 const ENEMY_PUSH_SHARE = 0.7;
+const TITAN_PUSH_SHARE = 0.05;
 
 export const enemyRadius = (kind: EnemyKind) => CONFIG.enemy[kind].radius;
 
@@ -36,8 +39,7 @@ const clamp = (value: number, min: number, max: number) =>
 	Math.min(Math.max(value, min), max);
 
 /** Pushes a circle out of blocked tiles and back inside the map, repeating for concave corners. */
-export function resolveWalls(world: World, pos: Vec, radius: number) {
-	const { map } = world;
+export function resolveWalls({ map, margin: radius }: Ground, pos: Vec) {
 	const { x: minX, y: minY } = map.origin;
 	for (let pass = 0; pass < WALL_PASSES; pass++) {
 		pos.x = clamp(pos.x, minX + radius, minX + map.width - radius);
@@ -94,6 +96,7 @@ interface Body {
 	readonly key: string;
 	readonly pos: Vec;
 	readonly radius: number;
+	readonly ground: Ground;
 	readonly pushShare: number;
 }
 
@@ -103,13 +106,15 @@ function collectBodies(world: World): Body[] {
 			key: `enemy:${e.id}`,
 			pos: e.pos,
 			radius: enemyRadius(e.kind),
-			pushShare: ENEMY_PUSH_SHARE,
+			ground: groundFor(world.map, e.kind),
+			pushShare: e.kind === "titan" ? TITAN_PUSH_SHARE : ENEMY_PUSH_SHARE,
 		})),
 		...alivePlayers(world).map((p) => ({
 			key: `player:${p.id}`,
 			pos: p.pos,
 			radius: CONFIG.player.radius,
-			pushShare: 1 - ENEMY_PUSH_SHARE,
+			ground: groundFor(world.map, "player"),
+			pushShare: PLAYER_PUSH_SHARE,
 		})),
 	];
 }
@@ -140,11 +145,11 @@ function overlapping(bodies: readonly Body[]): Set<Body> {
  */
 export function separateBodies(world: World) {
 	const bodies = collectBodies(world);
-	for (const body of bodies) resolveWalls(world, body.pos, body.radius);
+	for (const body of bodies) resolveWalls(body.ground, body.pos);
 	let stuck = overlapping(bodies);
 	for (let pass = 0; pass < SEPARATION_PASSES && stuck.size > 0; pass++) {
 		relaxPairs(bodies);
-		for (const body of bodies) resolveWalls(world, body.pos, body.radius);
+		for (const body of bodies) resolveWalls(body.ground, body.pos);
 		stuck = overlapping(bodies);
 	}
 	for (let guard = 0; guard < 2 * bodies.length && stuck.size > 0; guard++) {
@@ -185,7 +190,7 @@ function relocateOne(
 				Number(world.clearPositions.has(b.key)) || (a.key < b.key ? -1 : 1),
 	);
 	for (const body of order) {
-		const spot = nearestFreeSpot(world, body, bodies);
+		const spot = nearestFreeSpot(body, bodies);
 		if (spot === null) continue;
 		body.pos.x = spot.x;
 		body.pos.y = spot.y;
@@ -194,17 +199,14 @@ function relocateOne(
 	return false;
 }
 
-function nearestFreeSpot(
-	world: World,
-	body: Body,
-	bodies: readonly Body[],
-): Vec | null {
-	const field = distanceField(world.map, [tileOf(body.pos)]);
+function nearestFreeSpot(body: Body, bodies: readonly Body[]): Vec | null {
+	const { map } = body.ground;
+	const field = distanceField(map, [tileOf(body.pos)]);
 	const reachable = [...field.keys()]
 		.filter((i) => Number.isFinite(field[i] as number))
 		.sort((a, b) => (field[a] as number) - (field[b] as number) || a - b);
 	for (const index of reachable) {
-		const spot = tileCenter(tileAt(world.map, index));
+		const spot = tileCenter(tileAt(map, index));
 		const fits = bodies.every(
 			(other) =>
 				other === body ||

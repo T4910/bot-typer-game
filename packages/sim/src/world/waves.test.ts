@@ -50,7 +50,7 @@ describe("swarms", () => {
 		const { wave } = world;
 		Object.assign(wave, { runnersDue: 0, remaining: 100 });
 		let before = wave.remaining;
-		while (wave.runnersDue === 0) {
+		for (let i = 0; i < 200 && wave.runnersDue === 0; i++) {
 			before = wave.remaining;
 			world.enemies.clear();
 			wave.nextSpawnAt = world.time;

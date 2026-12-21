@@ -60,9 +60,11 @@ describe("the endless city", () => {
 		const world = createWorld({ seed: 4, mode: "single" });
 		world.wave.nextWaveAt = Number.POSITIVE_INFINITY;
 		const player = addPlayer(world, "p", "P");
-		const behind = CONFIG.enemy.followers.recallDistance - 2;
-		const titan = spawnEnemy(world, "titan", 3, vec(31.5 - behind, 0.5));
-		Object.assign(titan, { follows: true, stunnedUntil: Infinity });
+		const behind = CONFIG.enemy.chaseWalk - 5;
+		const titan = spawnEnemy(world, "titan", 3, vec(31.5 - behind, 0.5), {
+			follows: true,
+		});
+		titan.stunnedUntil = Number.POSITIVE_INFINITY;
 		player.pos = vec(31.5, 0.5);
 		step(world, DT);
 		const before = { ...titan.pos };
@@ -71,6 +73,21 @@ describe("the endless city", () => {
 		expect(world.map.origin.x).toBe(-CHUNK);
 		expect(world.enemies.has(titan.id)).toBe(true);
 		expect(titan.pos.x - before.x).toBeCloseTo(0, 3);
+	});
+
+	it("sends back a follower that has lost the trail instead of leaving it stuck", () => {
+		const world = createWorld({ seed: 4, mode: "single" });
+		world.wave.nextWaveAt = Number.POSITIVE_INFINITY;
+		const player = addPlayer(world, "p", "P");
+		const titan = spawnEnemy(world, "titan", 3, vec(-51.5, 16.5), {
+			follows: true,
+		});
+		run(world, 100);
+		const isStuckFar =
+			world.enemies.has(titan.id) &&
+			Math.hypot(titan.pos.x - player.pos.x, titan.pos.y - player.pos.y) >
+				CONFIG.enemy.recallDistance;
+		expect(isStuckFar).toBe(false);
 	});
 
 	it("brings outrun enemies back through nearer portals without losing any", () => {

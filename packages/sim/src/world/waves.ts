@@ -1,7 +1,7 @@
 import { CONFIG, type EnemyKind, type Tier } from "../config";
 import { isWalkable, type TileCoord, tileCenter, tileOf } from "../map";
 import { angleBetween, angleTo, dist, type Vec } from "../vec";
-import { removeEnemy, spawnEnemy } from "./enemies";
+import { isOnTrail, removeEnemy, spawnEnemy } from "./enemies";
 import { groundFor } from "./ground";
 import {
 	alivePlayers,
@@ -181,13 +181,15 @@ export const hasTitan = (wave: number) =>
 	wave >= WAVE.titan.fromWave &&
 	(wave - WAVE.titan.fromWave) % WAVE.titan.every === 0;
 
-const recallDistance = ({ follows }: Enemy) =>
-	follows ? CONFIG.enemy.followers.recallDistance : CONFIG.enemy.recallDistance;
+/** Far from every player; a follower only once it has lost their trail too. */
+const isOutrun = (world: World, enemy: Enemy) =>
+	distanceToPlayers(world, enemy.pos) > CONFIG.enemy.recallDistance &&
+	!(enemy.follows && isOnTrail(world, enemy));
 
 /** Enemies the players have outrun go back into the wave, to come out of a nearer portal as they were. */
 function recallStrays(world: World) {
 	for (const enemy of world.enemies.values()) {
-		if (distanceToPlayers(world, enemy.pos) <= recallDistance(enemy)) continue;
+		if (!isOutrun(world, enemy)) continue;
 		removeEnemy(world, enemy);
 		if (enemy.projectedBy !== null) continue;
 		const { kind, tier } = enemy;

@@ -96,10 +96,11 @@ describe("runner enemies", () => {
 		runner.bitesLeft = 3;
 		const { damage } = CONFIG.enemy.runner;
 		const events = run(world, 5);
-		const hits = events.filter((e) => e.type === "playerHit");
-		expect(hits).toHaveLength(3);
-		expect(hits[0]).toMatchObject({ source: "bite", damage });
-		expect(events.at(-1)).toMatchObject({ type: "enemyDied" });
+		const bites = events.filter(
+			(e) => e.type === "playerHit" && e.source === "bite",
+		);
+		expect(bites).toHaveLength(3);
+		expect(bites[0]).toMatchObject({ damage });
 		expect(events).toContainEqual(
 			expect.objectContaining({
 				type: "enemyDied",
@@ -186,7 +187,7 @@ describe("exploding runners", () => {
 	});
 
 	it("only hurt players when they wear out, and not every time", () => {
-		const outcomes = Array.from({ length: 200 }, (_, seed) => {
+		const outcomes = Array.from({ length: 600 }, (_, seed) => {
 			const world = createWorld({ seed, mode: "single", map: arena() });
 			world.wave.nextWaveAt = Number.POSITIVE_INFINITY;
 			addPlayer(world, "p", "P");

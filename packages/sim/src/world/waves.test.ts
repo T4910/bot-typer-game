@@ -167,8 +167,9 @@ describe("jammers in a wave", () => {
 			runnersDue: 0,
 			nextSpawnAt: Number.POSITIVE_INFINITY,
 		});
-		const jammer = spawnEnemy(world, "jammer", 1, vec(39.5, 39.5));
-		Object.assign(jammer, { follows: false });
+		const jammer = spawnEnemy(world, "jammer", 1, vec(39.5, 39.5), {
+			follows: false,
+		});
 		spawnEnemy(world, "runner", 1, vec(38.5, 39.5), {
 			projectedBy: jammer.id,
 		});
@@ -188,18 +189,17 @@ describe("followers", () => {
 		const rows = Array.from({ length: 12 }, () => ".".repeat(70));
 		const world = quietWorld("single", arena(rows));
 		const player = addPlayer(world, "p", "P");
-		const jammer = spawnEnemy(world, "jammer", 1, vec(68.5, 5.5));
-		Object.assign(jammer, { follows });
+		const jammer = spawnEnemy(world, "jammer", 1, vec(68.5, 5.5), { follows });
 		player.pos = vec(68.5 - distance, 5.5);
 		step(world, DT);
 		return world.enemies.has(jammer.id);
 	};
 
-	it("keep coming long after others go back into the wave", () => {
-		const { recallDistance, followers } = CONFIG.enemy;
+	it("keep coming after others go back into the wave, until they lose the trail", () => {
+		const { recallDistance, chaseWalk } = CONFIG.enemy;
 		expect(staysAt(recallDistance + 2, false)).toBe(false);
 		expect(staysAt(recallDistance + 2, true)).toBe(true);
-		expect(staysAt(followers.recallDistance + 2, true)).toBe(false);
+		expect(staysAt(chaseWalk + 2, true)).toBe(false);
 	});
 });
 

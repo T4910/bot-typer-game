@@ -2,6 +2,7 @@ import { CONFIG, type EnemyKind, type Tier } from "../config";
 import {
 	type GameMap,
 	hasLineOfSight,
+	isInside,
 	isWalkable,
 	type TileCoord,
 	tileCenter,
@@ -45,7 +46,7 @@ function wordPool(
 
 const FOLLOWER_KINDS: readonly EnemyKind[] = CONFIG.enemy.followers.kinds;
 
-const isFollower = (world: World, kind: EnemyKind) =>
+const rollFollows = (world: World, kind: EnemyKind) =>
 	FOLLOWER_KINDS.includes(kind) &&
 	world.rng.next() < CONFIG.enemy.followers.share;
 
@@ -62,6 +63,7 @@ function rollBites(rng: Rng): number {
 interface Origin {
 	readonly projectedBy?: string | null;
 	readonly releasedFrom?: Vec | null;
+	readonly follows?: boolean;
 }
 
 export function spawnEnemy(
@@ -69,7 +71,7 @@ export function spawnEnemy(
 	kind: EnemyKind,
 	tier: Tier,
 	pos: Vec,
-	{ projectedBy = null, releasedFrom = null }: Origin = {},
+	{ projectedBy = null, releasedFrom = null, follows }: Origin = {},
 ): Enemy {
 	const enemy: Enemy = {
 		id: newId(world, "e"),
@@ -86,7 +88,7 @@ export function spawnEnemy(
 		stunnedUntil: 0,
 		attack: { phase: "ready" },
 		gunReadyAt: 0,
-		follows: isFollower(world, kind),
+		follows: follows ?? rollFollows(world, kind),
 		bitesLeft:
 			kind === "runner" && projectedBy === null ? rollBites(world.rng) : 0,
 	};
@@ -225,6 +227,15 @@ function chaseField(world: World, map: GameMap): Float64Array {
 	const field = distanceField(map, sources, CONFIG.enemy.chaseWalk);
 	world.flow.set(map, { key, field });
 	return field;
+}
+
+/** Whether the enemy is near enough on foot to find its way to a player. */
+export function isOnTrail(world: World, enemy: Enemy): boolean {
+	const { map } = groundFor(world.map, enemy.kind);
+	const here = tileOf(enemy.pos);
+	if (!isInside(map, here.x, here.y)) return false;
+	const steps = chaseField(world, map)[tileIndex(map, here)] as number;
+	return Number.isFinite(steps);
 }
 
 function nearestPlayer(world: World, from: Vec): Player | null {

@@ -91,6 +91,7 @@ export function spawnEnemy(
 		follows: follows ?? rollFollows(world, kind),
 		bitesLeft:
 			kind === "runner" && projectedBy === null ? rollBites(world.rng) : 0,
+		leftBehindSince: null,
 	};
 	world.enemies.set(enemy.id, enemy);
 	emit(world, {

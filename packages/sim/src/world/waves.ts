@@ -9,6 +9,7 @@ import {
 	type Enemy,
 	emit,
 	isTypingSentence,
+	type Player,
 	type WaveState,
 	type World,
 } from "./state";
@@ -193,26 +194,59 @@ const isOutrun = (world: World, enemy: Enemy) => {
 	return isFar && !keepsFollowing(world, enemy);
 };
 
-const isTrailing = (world: World, enemy: Enemy) =>
-	enemy.projectedBy === null &&
-	distanceToPlayers(world, enemy.pos) > CONFIG.enemy.trail.distance &&
-	offAhead(world, enemy.pos) > Math.PI / 2;
+const walkHeading = ({ path, pos }: Player) => {
+	const [next] = path;
+	return next ? angleTo(pos, tileCenter(next)) : null;
+};
 
-/** Enemies the players have outrun, or that trail off-screen behind a crowd, go back into the wave to come out ahead as they were. */
+/** Off-screen, with every player running away from it. */
+function isLeftBehind(world: World, enemy: Enemy) {
+	const { distance, behind } = CONFIG.enemy.trail;
+	if (enemy.projectedBy !== null) return false;
+	if (distanceToPlayers(world, enemy.pos) <= distance) return false;
+	return alivePlayers(world).every((player) => {
+		const heading = walkHeading(player);
+		const away = angleTo(player.pos, enemy.pos);
+		return heading !== null && angleBetween(heading, away) > behind;
+	});
+}
+
+const hasPortalAhead = (world: World) =>
+	freeOf(world, portalsInPlay(world)).some(
+		(at) => offAhead(world, at) <= CONFIG.enemy.trail.behind,
+	);
+
+function recall(world: World, enemy: Enemy) {
+	removeEnemy(world, enemy);
+	if (enemy.projectedBy !== null) return;
+	const { kind, tier, words } = enemy;
+	if (kind === "runner") world.wave.runnersDue++;
+	else {
+		world.wave.remaining++;
+		world.wave.recalled.push({ kind, tier, wordsLeft: words.length });
+	}
+}
+
+/** Enemies the players have outrun, or left behind in a crowd, go back into the wave to come out ahead as they were. */
 function recallStrays(world: World) {
-	const isCrowded = realEnemies(world) >= CONFIG.enemy.trail.crowd;
+	const { crowd, after } = CONFIG.enemy.trail;
+	const isCrowded = realEnemies(world) + world.wave.recalled.length >= crowd;
+	let canMoveAhead: boolean | null = null;
 	for (const enemy of world.enemies.values()) {
-		const isStray =
-			isOutrun(world, enemy) || (isCrowded && isTrailing(world, enemy));
-		if (!isStray) continue;
-		removeEnemy(world, enemy);
-		if (enemy.projectedBy !== null) continue;
-		const { kind, tier } = enemy;
-		if (kind === "runner") world.wave.runnersDue++;
-		else {
-			world.wave.remaining++;
-			world.wave.recalled.push({ kind, tier });
+		if (isOutrun(world, enemy)) {
+			recall(world, enemy);
+			continue;
 		}
+		const isBehind = isCrowded && isLeftBehind(world, enemy);
+		enemy.leftBehindSince = isBehind
+			? (enemy.leftBehindSince ?? world.time)
+			: null;
+		const isTrailing =
+			enemy.leftBehindSince !== null &&
+			world.time - enemy.leftBehindSince >= after;
+		if (!isTrailing) continue;
+		canMoveAhead ??= hasPortalAhead(world);
+		if (canMoveAhead) recall(world, enemy);
 	}
 }
 
@@ -272,7 +306,7 @@ const isTitan = (arrival: Arrival) =>
 /** Where titans stand in the line: ahead of everyone, in their place, or set aside until a portal fits them. */
 type TitanTurn = "first" | "inLine" | "waits";
 
-/** Outrun enemies come back first, then new ones, then the titan in its last place. */
+/** Recalled enemies come back first, then new ones, then the titan in its last place. */
 function nextInLine(wave: WaveState, titans: TitanTurn): Arrival | null {
 	const { recalled, titanDue, remaining } = wave;
 	const recalledTitan = recalled.find((e) => e.kind === "titan");
@@ -282,7 +316,8 @@ function nextInLine(wave: WaveState, titans: TitanTurn): Arrival | null {
 	const first =
 		titans === "waits" ? recalled.find((e) => e.kind !== "titan") : recalled[0];
 	if (first) return { from: "recalled", enemy: first };
-	const titansHeld = recalled.length + (titanDue ? 1 : 0);
+	const recalledTitans = recalled.filter((e) => e.kind === "titan").length;
+	const titansHeld = recalledTitans + (titanDue ? 1 : 0);
 	if (remaining > titansHeld) return { from: "roll" };
 	return titans !== "waits" && titanDue ? { from: "titanPlace" } : null;
 }
@@ -312,18 +347,18 @@ function entrancesFor(world: World, arrival: Arrival): Vec[] {
 
 function spawnNext(world: World) {
 	if (!hasRoomForMore(world) || world.time < world.wave.nextSpawnAt) return;
-	const next = nextInLine(world.wave, "inLine");
-	if (!next) return;
-	const [entrance] = entrancesFor(world, next);
-	if (entrance) letOut(world, next, entrance);
-	else if (isTitan(next)) letOthersPass(world);
+	const stuck = tryLetOut(world, "inLine");
+	if (stuck && isTitan(stuck)) tryLetOut(world, "waits");
 }
 
-function letOthersPass(world: World) {
-	const next = nextInLine(world.wave, "waits");
-	if (!next) return;
+/** Lets the next in line out; returns it if no entrance was free. */
+function tryLetOut(world: World, titans: TitanTurn): Arrival | null {
+	const next = nextInLine(world.wave, titans);
+	if (!next) return null;
 	const [entrance] = entrancesFor(world, next);
-	if (entrance) letOut(world, next, entrance);
+	if (!entrance) return next;
+	letOut(world, next, entrance);
+	return null;
 }
 
 /** A player who comes close to a portal may draw the next enemy out of it, a waiting titan first. */
@@ -349,8 +384,9 @@ function letOut(world: World, arrival: Arrival, entrance: Vec) {
 		spawnEnemy(world, "titan", 3, entrance);
 		wave.titanDue = false;
 	} else {
-		const { kind, tier } = arrival.enemy;
-		spawnEnemy(world, kind, tier, entrance);
+		const { kind, tier, wordsLeft } = arrival.enemy;
+		const enemy = spawnEnemy(world, kind, tier, entrance);
+		enemy.words = enemy.words.slice(-wordsLeft);
 		wave.recalled.splice(wave.recalled.indexOf(arrival.enemy), 1);
 	}
 	wave.remaining--;

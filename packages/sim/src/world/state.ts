@@ -73,6 +73,8 @@ export interface Enemy {
 	readonly follows: boolean;
 	/** Bites a runner has left before it wears out. */
 	bitesLeft: number;
+	/** When every player started running away from it, off-screen; null while it keeps up. */
+	leftBehindSince: number | null;
 }
 
 export interface Bullet {
@@ -100,7 +102,11 @@ export interface WaveState {
 	/** Where the latest swarm has come out so far. */
 	swarmEntrances: Vec[];
 	/** Enemies the players outran, waiting to come back as they were. */
-	recalled: { readonly kind: EnemyKind; readonly tier: Tier }[];
+	recalled: {
+		readonly kind: EnemyKind;
+		readonly tier: Tier;
+		readonly wordsLeft: number;
+	}[];
 	/** Whether the wave's last place is still kept for its titan. */
 	titanDue: boolean;
 	nextWaveAt: number | null;

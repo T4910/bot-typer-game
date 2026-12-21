@@ -54,6 +54,12 @@ describe("applyEvent", () => {
 		expect(r.actions.get("e1")).toEqual({ hit: 10.5 });
 	});
 
+	it("plays the hit clip on an enemy a blast takes a word off", () => {
+		const r = runtime();
+		applyEvent(r, { type: "blasted", enemyId: "e1" });
+		expect(r.actions.get("e1")).toEqual({ hit: 10 });
+	});
+
 	it("shakes the camera only when you are the one hit", () => {
 		const r = runtime();
 		const hit = {

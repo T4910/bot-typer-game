@@ -37,13 +37,18 @@ export interface ServerMessages {
 	rejected: { readonly wordId: string; readonly reason: RejectReason };
 }
 
+/** Says which run a command is meant for, so one that arrives late never touches the next run. */
+export interface InRun {
+	readonly run: number;
+}
+
 export interface ClientMessages {
-	/** The client is listening. Nothing is sent to it before this, or after a dropped connection until it repeats this. */
+	/** The client is listening. Nothing is sent to it or accepted from it before this, or after a dropped connection until it repeats this. */
 	ready: undefined;
-	word: WordSubmission;
+	word: WordSubmission & InRun;
 	/** Stops the game for the whole room until anyone sends `resume`. */
-	pause: undefined;
-	resume: undefined;
+	pause: InRun;
+	resume: InRun;
 	/** Starts a new run; ignored unless the current one is over. */
-	restart: undefined;
+	restart: InRun;
 }

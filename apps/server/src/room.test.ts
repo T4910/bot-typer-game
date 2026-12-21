@@ -84,11 +84,23 @@ describe("the co-op room", () => {
 		const { room, starts, updates, rejected } = await create({ name: "Ada" });
 		const [word] = starts[0]?.snapshot.floor.words ?? [];
 		if (!word) throw new Error("no floor words");
-		room.send("word", { seq: 1, wordId: word.id, text: word.text });
+		room.send("word", {
+			run: 1,
+			seq: 1,
+			wordId: word.id,
+			text: word.text,
+			typos: 0,
+		});
 		await expect
 			.poll(() => updates.flatMap((u) => u.events).map((e) => e.type))
 			.toContain("playerMoved");
-		room.send("word", { seq: 2, wordId: "nope", text: "nope" });
+		room.send("word", {
+			run: 1,
+			seq: 2,
+			wordId: "nope",
+			text: "nope",
+			typos: 0,
+		});
 		room.send("word", "rubbish");
 		await expect
 			.poll(() => rejected)
@@ -100,16 +112,29 @@ describe("the co-op room", () => {
 		const join = (name: string) =>
 			enter(client.joinById(host.room.roomId, { name }));
 		const guest = await join("Bo");
-		host.room.send("pause");
+		host.room.send("pause", { run: 1 });
 		await expect.poll(() => guest.pauses).toEqual([{ pausedBy: "Ada" }]);
 		const seen = guest.updates.length;
 		const late = await join("Cy");
 		expect(late.starts[0]?.pausedBy).toBe("Ada");
 		await new Promise((resolve) => setTimeout(resolve, 300));
 		expect(guest.updates).toHaveLength(seen);
-		guest.room.send("resume");
+		guest.room.send("resume", { run: 1 });
 		await expect.poll(() => host.pauses.at(-1)).toEqual({ pausedBy: null });
 		await expect.poll(() => guest.updates.length).toBeGreaterThan(seen);
+	});
+
+	it("ignores commands meant for another run, or sent before ready", async () => {
+		const host = await create({ name: "Ada", private: true });
+		const unready = await client.joinById(host.room.roomId, { name: "Bo" });
+		unready.onMessage("*", () => {});
+		unready.send("pause", { run: 1 });
+		host.room.send("pause", { run: 2 });
+		host.room.send("pause");
+		const seen = host.updates.length;
+		await expect.poll(() => host.updates.length).toBeGreaterThan(seen + 2);
+		expect(host.pauses).toEqual([]);
+		await unready.leave();
 	});
 
 	it("waits for a lone player who drops, then sends them everything again", async () => {

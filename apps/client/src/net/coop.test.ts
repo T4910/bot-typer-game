@@ -140,8 +140,7 @@ describe("CoopLink", () => {
 });
 
 describe("createCoopSession", () => {
-	const keystrokes = { correct: 4, wrong: 0 };
-	const bolt = { wordId: "bolt", text: "bolt", keystrokes };
+	const bolt = { wordId: "bolt", text: "bolt", typos: 0 };
 	const enemyWords = (session: ReturnType<typeof createCoopSession>) =>
 		session.frame().curr.enemies[0]?.words.map((w) => w.text);
 
@@ -149,7 +148,7 @@ describe("createCoopSession", () => {
 		const { link, send } = joined();
 		const session = createCoopSession(link);
 		session.submit(bolt);
-		expect(send).toHaveBeenCalledWith("word", { seq: 1, ...bolt });
+		expect(send).toHaveBeenCalledWith("word", { run: 1, seq: 1, ...bolt });
 		expect(enemyWords(session)).toEqual(["gear", "spring"]);
 		const [shot] = session.advance(0);
 		expect(shot).toMatchObject({ type: "shot", enemyId: "e1" });
@@ -178,6 +177,22 @@ describe("createCoopSession", () => {
 			to: { x: 4, y: 0 },
 		};
 		link.receiveUpdate({ snapshot: at(0.1), events: [shot] });
+		expect(session.advance(0.5)).toEqual([shot]);
+	});
+
+	it("skips the server's copy of a shot only once", () => {
+		const { link } = joined();
+		const session = createCoopSession(link);
+		session.submit(bolt);
+		const [shot] = session.advance(0);
+		const update = (time: number) =>
+			link.receiveUpdate({
+				snapshot: { ...at(time), enemies: [] },
+				events: [shot as GameEvent],
+			});
+		update(0.1);
+		expect(session.advance(0.5)).toEqual([]);
+		update(0.2);
 		expect(session.advance(0.5)).toEqual([shot]);
 	});
 

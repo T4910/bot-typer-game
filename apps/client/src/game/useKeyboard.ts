@@ -37,11 +37,11 @@ export function useKeyboard(runtime: GameRuntime) {
 			else if (press.key.length === 1) play("key");
 
 			if (outcome.completed) {
-				const { word, keystrokes } = outcome.completed;
+				const { word, typos } = outcome.completed;
 				runtime.session.submit({
 					wordId: word.id,
 					text: word.text,
-					keystrokes,
+					typos,
 				});
 			}
 			if (outcome.action === "pause") app.pause();

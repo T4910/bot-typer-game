@@ -19,7 +19,6 @@ export {
 	createWorld,
 	drainEvents,
 	type GameMode,
-	type Keystrokes,
 	type World,
 	type WorldOptions,
 } from "./state";

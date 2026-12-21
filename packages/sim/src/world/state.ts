@@ -16,11 +16,6 @@ export interface FloorWord extends Word {
 	readonly slot: TileCoord;
 }
 
-export interface Keystrokes {
-	correct: number;
-	wrong: number;
-}
-
 export interface Player {
 	readonly id: string;
 	readonly name: string;
@@ -38,7 +33,7 @@ export interface Player {
 	score: number;
 	kills: number;
 	lettersTyped: number;
-	keystrokes: Keystrokes;
+	typos: number;
 	lastSeq: number;
 	letterBudget: number;
 	letterBudgetAt: number;

@@ -3,11 +3,6 @@ export interface ActiveWord {
 	readonly text: string;
 }
 
-export interface TypingStats {
-	readonly correct: number;
-	readonly wrong: number;
-}
-
 export interface TypingState {
 	readonly buffer: string;
 	/** Length of the start of `buffer` that every candidate shares; the rest is wrong letters. */
@@ -15,7 +10,8 @@ export interface TypingState {
 	/** Snapshots of the words this input could still complete; a replaced word stops matching. */
 	readonly candidates: readonly ActiveWord[];
 	readonly lockedId: string | null;
-	readonly stats: TypingStats;
+	/** Wrong letters typed so far, including erased ones and those that matched no word. */
+	readonly typos: number;
 }
 
 export type TypingEvent =
@@ -37,27 +33,15 @@ export interface LabelView {
 	readonly rest: string;
 }
 
-export function emptyTyping(
-	stats: TypingStats = { correct: 0, wrong: 0 },
-): TypingState {
-	return { buffer: "", accepted: 0, candidates: [], lockedId: null, stats };
+export function emptyTyping(typos = 0): TypingState {
+	return { buffer: "", accepted: 0, candidates: [], lockedId: null, typos };
 }
 
 export const clearInput = (state: TypingState): TypingState =>
-	emptyTyping(state.stats);
+	emptyTyping(state.typos);
 
 export const hasErrors = (state: TypingState) =>
 	state.buffer.length > state.accepted;
-
-const countWrong = (stats: TypingStats): TypingStats => ({
-	...stats,
-	wrong: stats.wrong + 1,
-});
-
-const countCorrect = (stats: TypingStats): TypingStats => ({
-	...stats,
-	correct: stats.correct + 1,
-});
 
 const sameWord = (a: ActiveWord, b: ActiveWord) =>
 	a.id === b.id && a.text === b.text;
@@ -85,7 +69,6 @@ function narrowTo(
 	state: TypingState,
 	prefix: string,
 	matches: readonly ActiveWord[],
-	stats: TypingStats,
 ): TypingResult {
 	const only = soleWord(matches);
 	if (only !== null && only.text === prefix) {
@@ -94,7 +77,7 @@ function narrowTo(
 				? [{ type: "lock", wordId: only.id } as const]
 				: [];
 		return {
-			state: emptyTyping(stats),
+			state: emptyTyping(state.typos),
 			events: [...lock, { type: "complete", wordId: only.id }],
 		};
 	}
@@ -105,7 +88,7 @@ function narrowTo(
 			accepted: prefix.length,
 			candidates: snapshot(matches),
 			lockedId,
-			stats,
+			typos: state.typos,
 		},
 		events:
 			lockedId !== null && lockedId !== state.lockedId
@@ -126,7 +109,7 @@ export function pressKey(
 		state: {
 			...state,
 			buffer: state.buffer + key,
-			stats: countWrong(state.stats),
+			typos: state.typos + 1,
 		},
 		events: [{ type: "error", key }],
 	});
@@ -138,11 +121,11 @@ export function pressKey(
 		w.text.startsWith(prefix),
 	);
 	if (matches.length > 0) {
-		return narrowTo(state, prefix, matches, countCorrect(state.stats));
+		return narrowTo(state, prefix, matches);
 	}
 	if (state.buffer === "") {
 		return {
-			state: { ...state, stats: countWrong(state.stats) },
+			state: { ...state, typos: state.typos + 1 },
 			events: [{ type: "miss", key }],
 		};
 	}

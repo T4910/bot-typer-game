@@ -7,7 +7,6 @@ import {
 	type Enemy,
 	emit,
 	type FloorWord,
-	type Keystrokes,
 	type Player,
 	type Word,
 	type World,
@@ -19,8 +18,8 @@ export interface WordSubmission {
 	readonly seq: number;
 	readonly wordId: string;
 	readonly text: string;
-	/** Keystrokes since the player's previous submission, as counted by their client. */
-	readonly keystrokes?: Keystrokes;
+	/** Wrong letters since the player's previous submission. Only their client knows, so it is taken on trust. */
+	readonly typos: number;
 }
 
 export type RejectReason =
@@ -78,7 +77,7 @@ function resolve(
 	if (!spendLetters(world, player, submission.text.length)) {
 		return reject("too-fast");
 	}
-	recordKeystrokes(player, submission.keystrokes);
+	recordTyping(player, submission);
 
 	if (floorWord) return moveTo(world, player, floorWord, path);
 	if (enemy) return shoot(world, player, enemy, submission);
@@ -105,7 +104,6 @@ function moveTo(
 ): SubmitResult {
 	const center = tileCenter(word.slot);
 	player.path = path;
-	player.lettersTyped += word.text.length;
 	const index = player.floorWords.indexOf(word);
 	player.floorWords[index] = pickFloorWord(world, player, word.slot);
 	player.floorVersion++;
@@ -144,29 +142,26 @@ function shoot(
 }
 
 function revive(world: World, player: Player, downed: Player): SubmitResult {
-	player.lettersTyped += downed.reviveWord?.text.length ?? 0;
 	revivePlayer(world, downed, player);
 	return { ok: true, kind: "revive" };
 }
 
-function recordKeystrokes(player: Player, keystrokes: Keystrokes | undefined) {
-	if (!keystrokes) return;
-	const clamp = (n: number) =>
-		Number.isFinite(n)
-			? Math.min(CONFIG.input.maxKeystrokesPerWord, Math.max(0, Math.floor(n)))
-			: 0;
-	player.keystrokes.correct += clamp(keystrokes.correct);
-	player.keystrokes.wrong += clamp(keystrokes.wrong);
+function recordTyping(player: Player, { text, typos }: WordSubmission) {
+	const { maxTyposPerWord } = CONFIG.input;
+	player.lettersTyped += text.length;
+	player.typos += Math.min(maxTyposPerWord, Math.max(0, Math.floor(typos)));
 }
 
-export function accuracy({ correct, wrong }: Keystrokes): number {
-	const total = correct + wrong;
-	return total === 0 ? 1 : correct / total;
+export function accuracy({
+	lettersTyped,
+	typos,
+}: Pick<Player, "lettersTyped" | "typos">): number {
+	const total = lettersTyped + typos;
+	return total === 0 ? 1 : lettersTyped / total;
 }
 
 function award(player: Player, letters: number, killedTier: number) {
-	const multiplier = CONFIG.score.baseMultiplier + accuracy(player.keystrokes);
-	player.lettersTyped += letters;
+	const multiplier = CONFIG.score.baseMultiplier + accuracy(player);
 	player.score += Math.round(letters * CONFIG.score.perLetter * multiplier);
 	if (killedTier > 0) {
 		player.kills++;

@@ -89,7 +89,7 @@ export function snapshot(world: World, viewerId: string): Snapshot {
 			},
 			score: p.score,
 			kills: p.kills,
-			accuracy: accuracy(p.keystrokes),
+			accuracy: accuracy(p),
 			wpm:
 				(p.lettersTyped /
 					LETTERS_PER_WORD /

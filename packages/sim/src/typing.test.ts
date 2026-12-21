@@ -46,7 +46,7 @@ describe("pressKey", () => {
 		const { state, events } = type("z");
 		expect(state.buffer).toBe("");
 		expect(events).toEqual([{ type: "miss", key: "z" }]);
-		expect(state.stats).toEqual({ correct: 0, wrong: 1 });
+		expect(state.typos).toBe(1);
 	});
 
 	it("does not lock while several words share the prefix", () => {
@@ -61,13 +61,13 @@ describe("pressKey", () => {
 		expect(events).toEqual([{ type: "lock", wordId: catastrophe.id }]);
 	});
 
-	it("completes and resets the moment the buffer equals the word, keeping stats", () => {
+	it("completes and resets the moment the buffer equals the word, keeping the typo count", () => {
 		const { state, events } = type("car");
 		expect(events).toEqual([
 			{ type: "lock", wordId: car.id },
 			{ type: "complete", wordId: car.id },
 		]);
-		expect(state).toEqual(emptyTyping({ correct: 3, wrong: 0 }));
+		expect(state).toEqual(emptyTyping());
 	});
 
 	it("keeps every wrong letter until erased and never completes over them", () => {
@@ -89,7 +89,7 @@ describe("pressKey", () => {
 	it("never lets a correct-looking letter after an error count as progress", () => {
 		const { state } = type("wxa");
 		expect(state.accepted).toBe(1);
-		expect(state.stats).toEqual({ correct: 1, wrong: 2 });
+		expect(state.typos).toBe(2);
 	});
 
 	it("is case-insensitive and ignores non-letters", () => {
@@ -125,12 +125,12 @@ describe("pressBackspace / clearInput", () => {
 
 	it("resets fully when the last letter is erased", () => {
 		const state = backspace(type("c").state, 1);
-		expect(state).toEqual(emptyTyping({ correct: 1, wrong: 0 }));
+		expect(state).toEqual(emptyTyping());
 	});
 
-	it("clearInput wipes buffer and lock but keeps stats", () => {
+	it("clearInput wipes buffer and lock but keeps the typo count", () => {
 		const { state } = type("cat");
-		expect(clearInput(state)).toEqual(emptyTyping(state.stats));
+		expect(clearInput(state)).toEqual(emptyTyping(state.typos));
 	});
 });
 
@@ -147,7 +147,7 @@ describe("syncWords", () => {
 
 	it("clears input when all candidates disappear rather than retargeting", () => {
 		const { state } = type("ca", emptyTyping(), [car, catastrophe, cloud]);
-		expect(syncWords(state, [cloud])).toEqual(emptyTyping(state.stats));
+		expect(syncWords(state, [cloud])).toEqual(emptyTyping(state.typos));
 	});
 
 	it("narrows to the surviving candidate", () => {
@@ -161,14 +161,14 @@ describe("syncWords", () => {
 		const target = { id: "target", text: "water" };
 		const { state } = type("wa", emptyTyping(), [target]);
 		target.text = "waxen";
-		expect(syncWords(state, [target])).toEqual(emptyTyping(state.stats));
+		expect(syncWords(state, [target])).toEqual(emptyTyping(state.typos));
 	});
 
 	it("drops a replacement word that reuses the id and even the typed prefix", () => {
 		const target = { id: "target", text: "water" };
 		const { state } = type("wa", emptyTyping(), [target]);
 		const replaced = { id: "target", text: "waxen" };
-		expect(syncWords(state, [replaced])).toEqual(emptyTyping(state.stats));
+		expect(syncWords(state, [replaced])).toEqual(emptyTyping(state.typos));
 		expect(type("x", state, [replaced]).events).toEqual([
 			{ type: "error", key: "x" },
 		]);

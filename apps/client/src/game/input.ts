@@ -2,7 +2,6 @@ import {
 	type ActiveWord,
 	clearInput,
 	emptyTyping,
-	type Keystrokes,
 	pressBackspace,
 	pressKey,
 	syncWords,
@@ -12,8 +11,8 @@ import {
 
 export interface InputState {
 	readonly typing: TypingState;
-	/** Keystroke totals already sent with a completed word. */
-	readonly reported: Keystrokes;
+	/** Typos already sent with a completed word. */
+	readonly reportedTypos: number;
 }
 
 export interface KeyPress {
@@ -31,14 +30,14 @@ export interface InputResult {
 	readonly typingEvents: readonly TypingEvent[];
 	readonly completed: {
 		readonly word: ActiveWord;
-		readonly keystrokes: Keystrokes;
+		readonly typos: number;
 	} | null;
 	readonly action: InputAction | null;
 }
 
 export const emptyInput = (): InputState => ({
 	typing: emptyTyping(),
-	reported: { correct: 0, wrong: 0 },
+	reportedTypos: 0,
 });
 
 const result = (
@@ -86,13 +85,12 @@ export function handleKey(
 	const word = done ? words.find((w) => w.id === done.wordId) : undefined;
 	if (!word) return result(next, { typingEvents: outcome.events });
 
-	const { stats } = outcome.state;
-	const keystrokes = {
-		correct: stats.correct - input.reported.correct,
-		wrong: stats.wrong - input.reported.wrong,
-	};
+	const { typos } = outcome.state;
 	return result(
-		{ ...next, reported: stats },
-		{ typingEvents: outcome.events, completed: { word, keystrokes } },
+		{ ...next, reportedTypos: typos },
+		{
+			typingEvents: outcome.events,
+			completed: { word, typos: typos - input.reportedTypos },
+		},
 	);
 }

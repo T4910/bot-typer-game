@@ -66,19 +66,23 @@ export class CoopLink {
 
 	submit(completion: WordCompletion) {
 		this.seq++;
-		this.channel.send("word", { seq: this.seq, ...completion });
+		this.channel.send("word", {
+			run: this.currentRun.id,
+			seq: this.seq,
+			...completion,
+		});
 	}
 
 	pause() {
-		this.channel.send("pause");
+		this.channel.send("pause", { run: this.currentRun.id });
 	}
 
 	resume() {
-		this.channel.send("resume");
+		this.channel.send("resume", { run: this.currentRun.id });
 	}
 
 	restart() {
-		this.channel.send("restart");
+		this.channel.send("restart", { run: this.currentRun.id });
 	}
 
 	receiveStart(start: ServerMessages["start"]) {

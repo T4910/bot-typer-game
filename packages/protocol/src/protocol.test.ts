@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { parseName, parseRoomCode, parseSubmission, roomCode } from "./index";
+import {
+	parseName,
+	parseRoomCode,
+	parseRun,
+	parseSubmission,
+	roomCode,
+} from "./index";
 
 describe("room codes", () => {
 	it("reads back the codes it makes", () => {
@@ -34,15 +40,10 @@ describe("parseName", () => {
 });
 
 describe("parseSubmission", () => {
-	const word = { seq: 1, wordId: "w1", text: "bolt" };
+	const word = { seq: 1, wordId: "w1", text: "bolt", typos: 1 };
 
 	it("keeps only the fields it knows", () => {
-		const keystrokes = { correct: 4, wrong: 1 };
 		expect(parseSubmission({ ...word, extra: true })).toEqual(word);
-		expect(parseSubmission({ ...word, keystrokes })).toEqual({
-			...word,
-			keystrokes,
-		});
 	});
 
 	it.each([
@@ -51,9 +52,17 @@ describe("parseSubmission", () => {
 		{ ...word, seq: "1" },
 		{ ...word, wordId: 4 },
 		{ ...word, text: "x".repeat(65) },
-		{ ...word, keystrokes: 4 },
-		{ ...word, keystrokes: { correct: 4 } },
+		{ ...word, typos: undefined },
+		{ ...word, typos: Number.NaN },
 	])("turns down %j", (value) => {
 		expect(parseSubmission(value)).toBeNull();
+	});
+});
+
+describe("parseRun", () => {
+	it("reads the run a command belongs to, if it says so", () => {
+		expect(parseRun({ run: 3 })).toBe(3);
+		for (const value of [undefined, 3, {}, { run: "3" }])
+			expect(parseRun(value)).toBeNull();
 	});
 });

@@ -2,6 +2,7 @@ import { randomInt } from "node:crypto";
 import {
 	MAX_PLAYERS,
 	parseName,
+	parseRun,
 	parseSubmission,
 	roomCode,
 	type ServerMessages,
@@ -36,20 +37,23 @@ export class CoopRoom extends Room<{ client: CoopClient }> {
 		},
 		word: (client: CoopClient, message: unknown) => {
 			const submission = parseSubmission(message);
-			if (!submission) return;
+			if (!submission || !this.isInRun(client, message)) return;
 			const reason = this.game.submit(client.sessionId, submission);
 			if (reason)
 				client.send("rejected", { wordId: submission.wordId, reason });
 		},
-		pause: (client: CoopClient) => {
+		pause: (client: CoopClient, message: unknown) => {
+			if (!this.isInRun(client, message)) return;
 			if (!this.game.pause(client.sessionId)) return;
 			this.sendUpdates();
 			this.announcePause();
 		},
-		resume: () => {
+		resume: (client: CoopClient, message: unknown) => {
+			if (!this.isInRun(client, message)) return;
 			if (this.game.resume()) this.announcePause();
 		},
-		restart: () => {
+		restart: (client: CoopClient, message: unknown) => {
+			if (!this.isInRun(client, message)) return;
 			if (this.game.restart()) this.announceRun();
 		},
 	};
@@ -79,6 +83,10 @@ export class CoopRoom extends Room<{ client: CoopClient }> {
 		if (!this.game.leave(client.sessionId)) return;
 		this.sendUpdates();
 		this.announcePause();
+	}
+
+	private isInRun(client: CoopClient, message: unknown) {
+		return this.listening.has(client) && parseRun(message) === this.game.run;
 	}
 
 	/** The game waits while nobody is connected, so a lone player who drops comes back to the same moment. */

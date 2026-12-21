@@ -29,13 +29,13 @@ describe("handleKey", () => {
 		expect(typed.input.typing.buffer).toBe("cxat");
 	});
 
-	it("completes a word and reports only that word's keystrokes", () => {
+	it("completes a word and reports only that word's typos", () => {
 		const first = typeAll(emptyInput(), "cx<at");
 		expect(first.completed?.word.id).toBe("a");
-		expect(first.completed?.keystrokes).toEqual({ correct: 3, wrong: 1 });
+		expect(first.completed?.typos).toBe(1);
 
 		const second = typeAll(first.input, "dog");
-		expect(second.completed?.keystrokes).toEqual({ correct: 3, wrong: 0 });
+		expect(second.completed?.typos).toBe(0);
 	});
 
 	it("clears right and wrong letters at once on Space, ready for any word", () => {

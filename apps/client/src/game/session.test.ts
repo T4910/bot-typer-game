@@ -16,7 +16,7 @@ describe("createLocalSession", () => {
 		session.submit({
 			wordId: target.id,
 			text: target.text,
-			keystrokes: { correct: target.text.length, wrong: 0 },
+			typos: 0,
 		});
 		expect(session.advance(0)).toContainEqual({
 			type: "playerMoved",
@@ -53,7 +53,7 @@ describe("createLocalSession", () => {
 		session.submit({
 			wordId: "nope",
 			text: "nope",
-			keystrokes: { correct: 4, wrong: 0 },
+			typos: 0,
 		});
 		expect(session.advance(0)).toContainEqual({
 			type: "rejected",
@@ -72,7 +72,7 @@ describe("createLocalSession", () => {
 		session.submit({
 			wordId: target.id,
 			text: target.text,
-			keystrokes: { correct: target.text.length, wrong: 0 },
+			typos: 0,
 		});
 		expect(session.frame().curr.time).toBe(0);
 		expect(session.advance(1)).toEqual([]);
@@ -84,7 +84,7 @@ describe("createLocalSession", () => {
 		session.submit({
 			wordId: "w",
 			text: "w",
-			keystrokes: { correct: 1, wrong: 0 },
+			typos: 0,
 		});
 		expect(session.advance(0)).toContainEqual({
 			type: "rejected",

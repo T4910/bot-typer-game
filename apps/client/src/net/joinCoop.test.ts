@@ -1,3 +1,4 @@
+import type { Snapshot } from "@bot-typer/sim";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { useApp } from "../game/store";
 import { connect, type RoomCallbacks } from "./connect";
@@ -92,14 +93,21 @@ describe("joinCoop", () => {
 
 	it("stops everyone on a team pause, and only goes on when the room says so", async () => {
 		const { onNewRun, onTeamPause } = await join();
-		onNewRun(link());
+		const started = link();
+		started.receiveStart({
+			run: 1,
+			seed: 1,
+			snapshot: {} as Snapshot,
+			pausedBy: null,
+		});
+		onNewRun(started);
 		app().pause();
 		app().pauseTeam();
-		expect(send).toHaveBeenLastCalledWith("pause");
+		expect(send).toHaveBeenLastCalledWith("pause", { run: 1 });
 		onTeamPause("Bo");
 		expect(app()).toMatchObject({ screen: "paused", pausedBy: "Bo" });
 		app().resume();
-		expect(send).toHaveBeenLastCalledWith("resume");
+		expect(send).toHaveBeenLastCalledWith("resume", { run: 1 });
 		expect(app().screen).toBe("paused");
 		onTeamPause(null);
 		expect(app()).toMatchObject({ screen: "playing", pausedBy: null });

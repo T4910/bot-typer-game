@@ -10,13 +10,7 @@ import { spawnEnemy } from "./enemies";
 import type { GameEvent } from "./events";
 import { addPlayer, removePlayer } from "./players";
 import { snapshot, typableWords } from "./snapshot";
-import {
-	createWorld,
-	drainEvents,
-	type GameMode,
-	type Keystrokes,
-	type World,
-} from "./state";
+import { createWorld, drainEvents, type GameMode, type World } from "./state";
 import { step } from "./step";
 
 const DT = 1 / CONFIG.tickRate;
@@ -50,7 +44,7 @@ function submit(
 	world: World,
 	playerId: string,
 	word: { id: string; text: string } | undefined,
-	keystrokes?: Keystrokes,
+	typos = 0,
 ) {
 	if (!word) throw new Error("missing word");
 	const seq = (world.players.get(playerId)?.lastSeq ?? 0) + 1;
@@ -58,7 +52,7 @@ function submit(
 		seq,
 		wordId: word.id,
 		text: word.text,
-		...(keystrokes ? { keystrokes } : {}),
+		typos,
 	});
 }
 
@@ -206,13 +200,23 @@ describe("players and floor words", () => {
 		const word = player.floorWords[0];
 		if (!word) throw new Error("no word");
 		expect(
-			submitWord(world, "p", { seq: 1, wordId: word.id, text: "nope" }),
+			submitWord(world, "p", {
+				seq: 1,
+				wordId: word.id,
+				text: "nope",
+				typos: 0,
+			}),
 		).toEqual({
 			ok: false,
 			reason: "unknown-word",
 		});
 		expect(
-			submitWord(world, "p", { seq: 1, wordId: word.id, text: word.text }),
+			submitWord(world, "p", {
+				seq: 1,
+				wordId: word.id,
+				text: word.text,
+				typos: 0,
+			}),
 		).toEqual({
 			ok: false,
 			reason: "stale",
@@ -228,21 +232,19 @@ describe("players and floor words", () => {
 		});
 	});
 
-	it("only counts keystrokes from accepted submissions", () => {
+	it("measures accuracy by the letters of accepted words against typos within reason", () => {
 		const world = quietWorld();
 		const player = addPlayer(world, "p", "P");
-		submit(
-			world,
-			"p",
-			{ id: "nope", text: "nope" },
-			{ correct: 200, wrong: 0 },
-		);
-		expect(player.keystrokes).toEqual({ correct: 0, wrong: 0 });
-		submit(world, "p", player.floorWords[0], { correct: 1e9, wrong: -5 });
-		expect(player.keystrokes).toEqual({
-			correct: CONFIG.input.maxKeystrokesPerWord,
-			wrong: 0,
+		submit(world, "p", { id: "nope", text: "nope" }, 9);
+		expect(player).toMatchObject({ lettersTyped: 0, typos: 0 });
+		const [first, second] = player.floorWords;
+		submit(world, "p", first, -5);
+		expect(player).toMatchObject({
+			lettersTyped: first?.text.length,
+			typos: 0,
 		});
+		submit(world, "p", second, 1e9);
+		expect(player.typos).toBe(CONFIG.input.maxTyposPerWord);
 	});
 
 	it("caps how fast a player can complete words, refilling over time", () => {
@@ -326,7 +328,7 @@ describe("shooting enemies", () => {
 			const world = quietWorld();
 			const player = addPlayer(world, "p", "P");
 			const word = spawnEnemy(world, "pincer", 1, vec(10.5, 10.5)).words[0];
-			submit(world, "p", word, { correct: word?.text.length ?? 0, wrong });
+			submit(world, "p", word, wrong);
 			return player.score;
 		};
 		expect(scoreFor(0)).toBeGreaterThan(scoreFor(5));

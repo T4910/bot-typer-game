@@ -22,13 +22,17 @@ interface Member {
 /** One room's game across its runs, with no knowledge of the network. */
 export class CoopGame {
 	private readonly members = new Map<string, Member>();
-	private run = 0;
+	private runNumber = 0;
 	private seed = 0;
 	private world: World;
 	private pauser: string | null = null;
 
 	constructor(private readonly nextSeed: () => number) {
 		this.world = this.beginRun();
+	}
+
+	get run() {
+		return this.runNumber;
 	}
 
 	get isOver() {
@@ -92,7 +96,7 @@ export class CoopGame {
 		const view = snapshot(this.world, id);
 		this.rememberFloor(id, view.floor.version);
 		return {
-			run: this.run,
+			run: this.runNumber,
 			seed: this.seed,
 			snapshot: view,
 			pausedBy: this.pauser,
@@ -116,7 +120,7 @@ export class CoopGame {
 	}
 
 	private beginRun(): World {
-		this.run++;
+		this.runNumber++;
 		this.seed = this.nextSeed();
 		const world = createWorld({ seed: this.seed, mode: "coop" });
 		for (const [id, { name }] of this.members) addPlayer(world, id, name);

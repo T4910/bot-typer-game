@@ -31,7 +31,7 @@ export function addPlayer(world: World, id: string, name: string): Player {
 		score: 0,
 		kills: 0,
 		lettersTyped: 0,
-		keystrokes: { correct: 0, wrong: 0 },
+		typos: 0,
 		lastSeq: 0,
 		letterBudget: CONFIG.input.burstLetters,
 		letterBudgetAt: world.time,

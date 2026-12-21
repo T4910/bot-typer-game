@@ -84,7 +84,7 @@ export const CONFIG = {
 	},
 
 	input: {
-		maxKeystrokesPerWord: 200,
+		maxTyposPerWord: 200,
 		lettersPerSecond: 20,
 		burstLetters: 40,
 	},

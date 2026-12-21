@@ -5,7 +5,6 @@ import {
 	drainEvents,
 	type GameEvent,
 	type GameMap,
-	type Keystrokes,
 	type RejectReason,
 	type Snapshot,
 	snapshot,
@@ -24,7 +23,7 @@ export interface Frame {
 export interface WordCompletion {
 	readonly wordId: string;
 	readonly text: string;
-	readonly keystrokes: Keystrokes;
+	readonly typos: number;
 }
 
 /** Sim events plus the session's own answer to a word that didn't count. */
@@ -90,7 +89,7 @@ export function createLocalSession(seed: number): GameSession {
 			}
 			return events;
 		},
-		submit({ wordId, text, keystrokes }) {
+		submit({ wordId, text, typos }) {
 			if (disposed) return;
 			if (paused) {
 				pending.push({ type: "rejected", wordId, reason: "not-playing" });
@@ -101,7 +100,7 @@ export function createLocalSession(seed: number): GameSession {
 				seq,
 				wordId,
 				text,
-				keystrokes,
+				typos,
 			});
 			curr = snapshot(world, LOCAL_PLAYER);
 			pending.push(...drainEvents(world));

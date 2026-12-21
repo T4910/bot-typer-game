@@ -24,14 +24,14 @@ describe("CoopGame", () => {
 
 		const [word] = game.startFor("a").snapshot.floor.words;
 		if (!word) throw new Error("no floor words");
-		game.submit("a", { seq: 1, wordId: word.id, text: word.text });
+		game.submit("a", { seq: 1, wordId: word.id, text: word.text, typos: 0 });
 		expect(game.viewFor("a").floor?.words).not.toContainEqual(word);
 	});
 
 	it("reports why a word didn't count", () => {
 		const game = newGame();
 		game.join("a", "Ada");
-		expect(game.submit("a", { seq: 1, wordId: "x", text: "x" })).toBe(
+		expect(game.submit("a", { seq: 1, wordId: "x", text: "x", typos: 0 })).toBe(
 			"unknown-word",
 		);
 	});
@@ -56,7 +56,7 @@ describe("CoopGame", () => {
 		game.join("b", "Bo");
 		const [word] = game.startFor("b").snapshot.floor.words;
 		if (!word) throw new Error("no floor words");
-		const submission = { seq: 1, wordId: word.id, text: word.text };
+		const submission = { seq: 1, wordId: word.id, text: word.text, typos: 0 };
 		expect(game.pause("a")).toBe(true);
 		expect(game.pause("b")).toBe(false);
 		expect(game.startFor("b").pausedBy).toBe("Ada");

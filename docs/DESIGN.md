@@ -1,0 +1,150 @@
+# Bot Typer — Design
+
+A 3D browser typing-shooter. You control a low-poly robot by typing: floor words move you, enemy words shoot enemies. Single player and online co-op.
+
+## Core loop
+
+- The map is a grid. Floor words sit on a sparse subset of grid intersections. Typing a floor word walks your bot there.
+- Enemy robots walk toward you and damage you on contact. Each enemy has **3 words** floating above its head; each completed word fires a visible shot and removes ⅓ of its health. Words can be typed in any order.
+- Gun enemies keep their distance and shoot. Bullets cannot be typed — you dodge by moving (typing a floor word) or by putting cover between you and them.
+
+## Typing & targeting
+
+- There is **no input box**. Typed characters render directly on the word labels in the world.
+- Typing highlights every word matching the current prefix (green typed prefix shown on each candidate).
+- **Lock-on** happens when only one active word still matches the prefix; remaining input goes to that word only.
+- A word fires the moment the typed buffer exactly equals it — no Enter.
+- **Errors:** wrong characters are kept, inserted into the label in **red with an underline** (e.g. target `water`, typed `watttaer` → `wat` green, `ttaer` red/underlined). The word cannot complete until the wrong part is erased with Backspace.
+  - Wrong char before lock-on: shown red on all candidates still matching; nothing locks.
+  - First char matching no word: key ignored, small red flash on your bot, not kept.
+  - Target dies or a teammate completes it first: your buffer clears.
+- **Keys:** Backspace deletes one char; Ctrl/Alt+Backspace clears the buffer; Esc with text clears buffer + lock; Esc with empty buffer opens pause (pauses in single player, menu-only in multiplayer); Tab toggles camera. Words are letters only, so digits/F-keys stay free.
+- Typing accuracy feeds score (no damage penalty).
+
+## Word generation
+
+- Source: open-licence English top-10k frequency list (e.g. `google-10000-english` / SCOWL-35), letters only, lowercase, profanity-filtered. Shipped as JSON in `packages/sim`.
+- Pools: floor words 3–5 letters; enemy tier 1: 4–6, tier 2: 6–9, tier 3: 9+; revive words: 10+.
+- Rules, enforced over **all active words in the world** (not just visible):
+  1. No active word is a prefix of another (blocks `cat` / `catastrophe`).
+  2. Prefer first letters not already used by words near the player.
+  3. Floor and enemy pools are separate.
+  4. Co-op: checked per player against that player's floor words + all shared enemy/revive words.
+- A used floor word is replaced with a new word.
+
+## Movement & combat
+
+- Grid A* pathfinding around obstacles. You can keep typing/shooting while walking; a new move command replaces the current one.
+- Simulation is **kinematic** (no physics engine in game logic): capsule colliders, separation steering so robots never clip through each other or walls, point-vs-capsule bullet checks. Deterministic and identical on client and server.
+- Hits look physical through animation: hit-react clip, hit-stop, knockback tween, sparks, screen shake.
+- **Rapier runs client-side only**, for cosmetic effects (death debris, casings).
+- Your bot auto-faces whatever it shoots; no mouse aiming.
+
+### Gun enemies
+
+- ~1 s red **aim laser** telegraph, locked at your position when it starts (no tracking during windup).
+- Slow, glowing bolts (~6 cells/s). Walls/cover block bullets and aim lines; enemies don't.
+- Keep distance; ~3 s cooldown.
+
+### Numbers (initial balance)
+
+- Player: 100 HP. Claw: 10 dmg. Bullet: 15 dmg. Slow HP regen after a few seconds without damage.
+
+## Map
+
+- A street-level city built from seeded 32×32-cell blocks (`packages/sim/src/city`). The same seed and block coordinates always give the same block, so blocks can be dropped and rebuilt freely.
+- Every block edge is the middle of a road and is never blocked, so any block joins any other and no floor is walled off. Inside the roads are four 12×12 districts: tower, plaza, park or yard.
+- **Spacious:** about 10% of cells are blocked.
+- **Single player is endless.** The sim holds a 3×3-block window that moves with the bot. Coordinates stay global; only the window changes.
+- **Co-op is bounded.** It is a fixed 2×2-block square (64×64 cells) of the same city, closed off by barriers just outside its edge. The city carries on past them as scenery, without portals or word markers.
+- Floor words sit on about one cell in every 4×4. A player has words on the slots within 14 cells, and keeps a word until it is 17 cells behind. At least 4 words are within an 8-cell walk of any floor cell, in different directions.
+- Enemies come out of one of the 3 nearest portals that are 9 to 30 cells away. An enemy more than 31 cells from every player goes back into the wave and comes out of a nearer portal.
+
+## Camera
+
+- Three views, **Tab** cycles:
+  - **Isometric** (default): orthographic follow camera, classic iso angle (~35° pitch, 45° yaw). Matches the art references.
+  - Angled top-down follow camera (~55°, slight perspective).
+  - Third-person chase camera. Off-screen enemies get screen-edge arrows showing their words.
+- Labels are HTML elements placed over the canvas each frame, so they stay the same size on screen.
+
+## Modes
+
+### Single player
+
+- Endless waves, escalating enemy tiers and gun-enemy ratio.
+- Wave _n_ has 1 + 2 × _n_ enemies, so wave 1 has 3. They come 4.1 s apart in wave 1, and 0.4 s closer together each wave down to 0.5 s.
+- Score = kills × word length × accuracy multiplier; live WPM.
+- Lose at 0 HP → results screen (WPM, accuracy, wave reached).
+- Campaign / handcrafted levels: later.
+
+### Co-op multiplayer
+
+- 1–4 players. Join via 6-letter room code or Quick Play matchmaking. Host-chosen or random seed.
+- Each player has **their own floor words** (only they see them; only they move themselves).
+- **Enemy words are shared**; first player to complete gets the kill.
+- Enemies target the nearest living player. Enemy count scales with player count.
+- Each teammate's name floats over them, and an arrow at the edge of the screen points to them when they're out of view.
+- At 0 HP you're **downed**: a revive word (10+ letters) floats over you; a teammate walks near and types it to revive. Game over when everyone is down.
+- Drop-in: a room starts playing as soon as it exists, and others can join mid-run. After a game over anyone can start the next run, and so does anyone who joins.
+- If your connection drops, the game reconnects by itself and your place is kept for 30 s. The game waits while nobody in the room is connected.
+- PvP: possible later; keep the protocol general.
+
+## Architecture
+
+- **Server-authoritative.** One pure TypeScript simulation (`packages/sim`) runs in the browser for single player and on the server for multiplayer.
+- Clients send **completed-word events** (not keystrokes); the client shows the shot immediately and the server confirms the kill.
+- **State:** simulation entities live in plain mutable TS (or `koota`), read in `useFrame` via refs — never via React re-renders. **Zustand** for UI/meta state (menus, HUD, score, settings, lobby). No Effect.ts on the client.
+- **Server:** Node + Colyseus (rooms, matchmaking, state sync, reconnection).
+
+### Co-op protocol (`packages/protocol`)
+
+- The server steps the sim at 30 Hz and sends each player their own snapshot at 15 Hz with the events since the last one. Floor words are left out unless they changed.
+- The client says `ready` when it is listening, after joining and after every reconnection. The server answers `start` with the full state, and sends `start` again when a new run begins.
+- The client plays snapshots back about 0.1 s behind the newest, which hides uneven arrival. It hides a typed word and draws its shot at once. If the server rejects the word, it comes back.
+- The client uses `VITE_SERVER_URL`, or port 2567 on the page's own host. The server reads `PORT`.
+
+`pnpm dev` runs the client and server together.
+
+### Repo layout (pnpm workspace)
+
+```
+packages/sim     pure TS: typing/lock-on, word gen, map gen, pathfinding, AI, combat (no three.js, no DOM)
+packages/protocol   co-op messages, room codes and input checks, shared by client and server
+apps/client      Vite + React + R3F + drei + Zustand (+ Rapier for cosmetics)
+apps/server      Colyseus
+assets/src       Blender Python build scripts
+assets/*.blend   editable sources
+apps/client/public/models   exported .glb
+docs/            this file
+```
+
+Tooling: TypeScript strict, Vitest (sim), Biome.
+
+## Assets
+
+- Built with **headless Blender Python scripts** (re-runnable), exported to `.glb`; `.blend` kept for manual edits.
+- Hard-surface **rigid-part rigs** (each part follows one bone, no weight painting).
+- References live in `assets/refs/` (gitignored — third-party files, inspiration only, never shipped).
+- **Robots:** low-poly hard-surface spider bots — faceted dome heads, chunky angular pincer legs, drill arms (`refs/robots/`, incl. `LowPoly_SpiderBot_Rzenn.blend`); boxy bot with a glowing screen face.
+- **Environment:** a stylized low-poly **city at street level**, daylit and slightly cool rather than warm, with short towers "for now". A tower fades to 8% only while your bot is behind it, and every other tower stays solid; plinths never fade, so blocked cells still show. The pieces are in `models/env/city_kit.glb`.
+- Exact palette, player bot design and which robot is which enemy are being iterated in the separate assets thread.
+- Clips:
+  - Player: idle, walk, fire (separate aim node), hit, death.
+  - Pincer enemy: idle, walk, claw attack, hit, death.
+  - Gun enemy: idle, walk, aim/fire, hit, death.
+- Each model gets a `/models` review page (orbit controls, clip picker) and needs **your approval** before it goes into the game. Nothing is modelled until the user sends inspiration references.
+
+## Audio (v1)
+
+Procedural sound effects: key click, error click, shot, hit, enemy death, gun-enemy aim warning and fire, wave start, wave cleared, downed, revived. The menu and the pause screen have a sound switch, and the browser remembers it. Music later.
+
+## Work order
+
+1. Assets: install Blender → player bot → review → pincer enemy → review → gun enemy → review (blocked on references).
+2. In parallel: `packages/sim` — typing/lock-on, word gen + prefix rules, map gen, pathfinding, enemy AI. Tested.
+3. Single-player client: R3F scene, both cameras, labels, shooting loop, HUD, results.
+4. Multiplayer: Colyseus rooms, completed-word events, server-confirmed kills, reconnection.
+5. Polish: Rapier debris, audio, balance.
+
+Deployment (client + Colyseus hosting) is decided after step 4.

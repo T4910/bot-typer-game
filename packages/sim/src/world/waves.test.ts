@@ -146,6 +146,16 @@ describe("jammers in a wave", () => {
 		expect(rolls()).not.toContain("jammer");
 	});
 
+	it("leave room for other enemies however many holograms are about", () => {
+		const { world } = swarmWorld(4);
+		Object.assign(world.wave, { runnersDue: 0, remaining: 1 });
+		for (let i = 0; i < 20; i++)
+			spawnEnemy(world, "runner", 1, vec(30.5, 20.5), "e0");
+		world.wave.nextSpawnAt = world.time;
+		step(world, DT);
+		expect(world.wave.remaining).toBe(0);
+	});
+
 	it("return to the wave when outrun, without their holograms", () => {
 		const { world } = swarmWorld(5);
 		Object.assign(world.wave, {

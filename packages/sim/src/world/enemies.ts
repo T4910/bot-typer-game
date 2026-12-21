@@ -251,6 +251,7 @@ function updateJammer(
 	else enemy.facing = angleTo(enemy.pos, target.pos);
 
 	const canProject =
+		inSight &&
 		range <= projectRange &&
 		enemy.attack.phase === "ready" &&
 		world.time >= enemy.stunnedUntil &&

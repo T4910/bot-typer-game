@@ -172,6 +172,19 @@ describe("jammer enemies", () => {
 		expect(hologramsIn(world)).toHaveLength(maxHolograms);
 	});
 
+	it("project nothing at a player behind a wall", () => {
+		const rows = OPEN_ROWS.map((row) => `${row.slice(0, 3)}#${row.slice(4)}`);
+		const world = quietWorld("single", {
+			...arena(rows),
+			slots: [vec(9, 9)],
+			portals: [vec(11, 11)],
+		});
+		addPlayer(world, "p", "P");
+		spawnEnemy(world, "jammer", 1, vec(0.5, 5.5));
+		run(world, 2);
+		expect(hologramsIn(world)).toEqual([]);
+	});
+
 	it("give holograms misspelt words that score nothing", () => {
 		const { world, player } = facingJammer();
 		step(world, DT);

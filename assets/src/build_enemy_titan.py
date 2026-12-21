@@ -1,10 +1,13 @@
-"""Titan candidates: a walker three tiles wide that carries four pincers and a gunner.
+"""Titan enemy: a huge armoured dome on four legs. Four pincers ride inside its shell and a gunner's
+turret rides on top.
 
-Run: blender -b --python assets/src/build_enemy_titan.py -- dome|hauler
-Out: apps/client/public/models/review/enemy_titan_<look>.glb
+Run: blender -b --python assets/src/build_enemy_titan.py
+Out: apps/client/public/models/review/enemy_titan.glb
 
-`bay.1` to `bay.4` (pincers) and `bay.5` (gunner) hold the passengers: when `death` ends, hide them
-and spawn the real enemies at their world positions. `head` is the label anchor.
+Client nodes (never keyed): `aim`, `eye`, `muzzle`, as on enemy_gun. `head` is the label anchor.
+`bay.1` to `bay.4` (pincers) and `bay.5` (gunner) hold the passengers.
+Clips: idle, walk, attack, fire, hit, death, open. `attack` slams at t = 0.8 s, `fire` shoots at
+t = 1.0 s, and `open` follows `death`: the shell bursts at t = 0.9 s. Faces +Z in three.
 """
 import math
 import os
@@ -16,9 +19,6 @@ import botlib as B  # noqa: E402
 from botlib import W  # noqa: E402
 from mathutils import Matrix, Vector  # noqa: E402
 
-LOOK = sys.argv[-1]
-DOME = LOOK == "dome"
-PLATE = "crimson" if DOME else "hazard"
 B.reset()
 
 sp = B.Spider({
@@ -33,11 +33,11 @@ FOOT_RADIUS = 0.24
 b = B.Builder()
 
 
-def stamp(bone, build, at, heading=0.0, scale=1.0):
-    """Adds a small model built around the origin, turned `heading` degrees and moved to `at`."""
+def stamp(bone, build, at, heading=0.0, lean=0.0):
+    """Adds a small model built around the origin, leaned back by `lean`, turned `heading` and moved to `at`."""
     part = B.Builder()
     build(part)
-    m = Matrix.Translation(Vector(at)) @ Matrix.Rotation(math.radians(heading), 4, "Z") @ Matrix.Scale(scale, 4)
+    m = Matrix.Translation(Vector(at)) @ Matrix.Rotation(math.radians(heading), 4, "Z") @ Matrix.Rotation(math.radians(lean), 4, "X")
     for bm, color in part.parts["x"]:
         bmesh.ops.transform(bm, matrix=m, verts=bm.verts)
         b._add(bone, bm, color)
@@ -54,14 +54,11 @@ def tucked_pincer(p):
         p.segment("x", "steel", (s * 0.23, -0.12, 0.06), (s * 0.13, -0.25, 0.04), 0.06, 0.06, taper=(0.4, 0.5))
 
 
-def turret(p):
-    p.cyl("x", "gunmetal", 0.1, 0.1, (0, 0, 0.05), segments=8)
-    p.box("x", "olive", (0.24, 0.26, 0.12), (0, 0, 0.15), bevel=0.015)
-    p.box("x", "ink", (0.16, 0.02, 0.09), (0, -0.13, 0.14))
-    p.box("x", "red", (0.12, 0.012, 0.035), (0, -0.142, 0.14))
-    p.box("x", "gunmetal", (0.11, 0.22, 0.08), (0, 0.05, 0.25), bevel=0.012)
-    p.cyl("x", "steel", 0.032, 0.32, (0, -0.21, 0.25), rot=(90, 0, 0), segments=6)
-    p.cyl("x", "ink", 0.045, 0.07, (0, -0.4, 0.25), rot=(90, 0, 0), segments=6)
+def eyes(p):
+    p.box("x", "ink", (0.62, 0.1, 0.27), bevel=0.03)
+    p.cyl("x", "red", 0.09, 0.06, (0, -0.04, 0), rot=(90, 0, 0), segments=8)
+    for s in (1, -1):
+        p.cyl("x", "red", 0.048, 0.06, (s * 0.19, -0.04, -0.03), rot=(90, 0, 0), segments=6)
 
 
 def shell(bone, color, inner_color, radius, height, z, middle, half, thick, segments=4, rings=3):
@@ -106,73 +103,41 @@ for leg in sp.dirs:
     b.segment(hip, "gunmetal", P(leg, 0.55, 1.0), P(leg, 1.2, 1.7), 0.26, 0.24, bevel=0.03)
     b.segment(hip, "ink", P(leg, 1.2, 1.7, -0.21), P(leg, 1.2, 1.7, 0.21), 0.24, 0.24, bevel=0.03)
     b.segment(tibia, "steel", P(leg, 1.2, 1.7), P(leg, 1.72, 0.1), 0.2, 0.18)
-    b.segment(tibia, PLATE, P(leg, 1.21, 1.92), P(leg, 1.6, 0.62), 0.42, 0.24, taper=(0.7, 0.8), bevel=0.04)
+    b.segment(tibia, "crimson", P(leg, 1.21, 1.92), P(leg, 1.6, 0.62), 0.42, 0.24, taper=(0.7, 0.8), bevel=0.04)
     b.segment(tibia, "ink", P(leg, 1.6, 0.66), P(leg, 1.68, 0.36), 0.32, 0.22, bevel=0.02)
     b.cyl(tibia, "gunmetal", 0.24, 0.12, P(leg, 1.74, 0.06), segments=8, radius2=0.17)
 
-opening = {}
-if DOME:
-    RIM = 1.34
-    b.cyl("body", "gunmetal", 0.5, 0.36, (0, 0, 1.02), segments=8, radius2=0.95)
-    b.cyl("body", "red_dim", 0.3, 0.03, (0, 0, 0.835), segments=8)
-    b.cyl("body", "ink", 1.02, 0.12, (0, 0, 1.26), segments=16)
-    b.cyl("body", "steel", 0.86, 0.02, (0, 0, 1.33), segments=16)
-    b.cyl("body", "gunmetal", 0.16, 0.95, (0, 0, 1.8), segments=8, radius2=0.12)
-    for i, angle in enumerate((0, 90, 180, 270), 1):
-        petal = f"petal.{i}"
-        bones += [B.bone(petal, spot(angle, 0.97, RIM), "body", spot(angle, 1, 0)),
-                  B.bone(f"bay.{i}", spot(angle, 0.52, RIM), "body")]
-        shell(petal, "crimson", "red_dark", 1.0, 0.98, RIM, angle, 43, 0.07)
-        brow = lambda p: (
-            p.box("x", "ink", (0.62, 0.1, 0.27), (0, 0, 0), bevel=0.03),
-            p.cyl("x", "red", 0.09, 0.06, (0, -0.04, 0), rot=(90, 0, 0), segments=8),
-            *(p.cyl("x", "red", 0.048, 0.06, (s * 0.19, -0.04, -0.03), rot=(90, 0, 0), segments=6) for s in (1, -1)),
-        )
-        tilt = B.Builder()
-        brow(tilt)
-        m = Matrix.Rotation(math.radians(angle), 4, "Z") @ Matrix.Translation((0, -0.93, RIM + 0.34)) @ Matrix.Rotation(math.radians(-22), 4, "X")
-        for bm, color in tilt.parts["x"]:
-            bmesh.ops.transform(bm, matrix=m, verts=bm.verts)
-            b._add(petal, bm, color)
-        stamp(f"bay.{i}", tucked_pincer, spot(angle, 0.52, RIM), angle)
-        opening[petal] = [(1, {}), (8, {}), (14, {"rot": (112, 0, 0)}), (16, {"rot": (102, 0, 0)}), (18, {"rot": (106, 0, 0)})]
-    bones += [B.bone("bay.5", (0, 0, 2.27), "body"), B.bone("head", (0, 0, 2.3), "body")]
-    b.cyl("head", "ink", 0.27, 0.08, (0, 0, 2.29), segments=8, radius2=0.2)
-    stamp("bay.5", turret, (0, 0, 2.32), scale=1.25)
-else:
-    DECK = 1.3
-    b.box("body", "gunmetal", (0.95, 1.5, 0.36), (0, 0.05, 1.06), bevel=0.08)
-    b.box("body", "ink", (1.7, 1.55, 0.1), (0, 0.12, 1.25), bevel=0.03)
-    b.box("body", "red_dim", (0.5, 0.7, 0.03), (0, 0.05, 0.875))
-    for s in (1, -1):
-        for i in range(4):
-            b.box("body", "hazard" if i % 2 else "ink", (0.05, 0.385, 0.11), (s * 0.86, -0.46 + 0.385 * i, 1.25))
-    b.box("body", "hazard", (0.86, 0.5, 0.46), (0, -0.86, 1.2), bevel=0.07)
-    b.box("body", "ink", (0.66, 0.06, 0.26), (0, -1.1, 1.23), bevel=0.02)
-    b.cyl("body", "red", 0.1, 0.08, (0, -1.13, 1.23), rot=(90, 0, 0), segments=8)
-    for s in (1, -1):
-        b.cyl("body", "red", 0.05, 0.08, (s * 0.22, -1.12, 1.23), rot=(90, 0, 0), segments=6)
-        b.segment("body", "steel", (s * 0.3, -1.05, 1.0), (s * 0.2, -1.25, 0.88), 0.14, 0.08)
-    for i, (x, y) in enumerate(((0.45, -0.2), (-0.45, -0.2), (0.45, 0.55), (-0.45, 0.55)), 1):
-        cage, bay, side = f"cage.{i}", f"bay.{i}", 1 if x > 0 else -1
-        bones += [B.bone(cage, (x, y, DECK), "body"), B.bone(bay, (x, y, DECK + 0.04), cage)]
-        b.box(cage, "steel", (0.7, 0.66, 0.06), (x, y, DECK + 0.03), bevel=0.01)
-        for cx in (1, -1):
-            for cy in (1, -1):
-                b.box(cage, "hazard", (0.06, 0.06, 0.5), (x + cx * 0.32, y + cy * 0.3, DECK + 0.3))
-            b.box(cage, "hazard", (0.06, 0.66, 0.06), (x + cx * 0.32, y, DECK + 0.56))
-            b.box(cage, "hazard", (0.7, 0.06, 0.06), (x, y + cx * 0.3, DECK + 0.56))
-        stamp(bay, tucked_pincer, (x, y, DECK + 0.06), side * 90)
-        opening[cage] = [
-            (1, {}), (6, {}),
-            (10, {"loc": W(side * 0.55, 0, 0.35), "rot": (0, 0, -side * 20)}),
-            (15, {"loc": W(side * 1.05, 0, -0.44), "rot": (0, 0, 0)}),
-            (18, {"loc": W(side * 1.05, 0, -0.44)}),
-        ]
-    bones += [B.bone("bay.5", (0, 0.18, 2.2), "body"), B.bone("head", (0, 0.18, 2.0), "body")]
-    b.segment("head", "gunmetal", (0, 0.18, 1.28), (0, 0.18, 2.14), 0.14, 0.14, taper=(0.8, 0.8))
-    b.cyl("head", "ink", 0.18, 0.08, (0, 0.18, 2.16), segments=8, radius2=0.24)
-    stamp("bay.5", turret, (0, 0.18, 2.2), scale=1.25)
+GUN_Z = 2.51
+RIM = 1.34
+b.cyl("body", "gunmetal", 0.5, 0.36, (0, 0, 1.02), segments=8, radius2=0.95)
+b.cyl("body", "red_dim", 0.3, 0.03, (0, 0, 0.835), segments=8)
+b.cyl("body", "ink", 1.02, 0.12, (0, 0, 1.26), segments=16)
+b.cyl("body", "steel", 0.86, 0.02, (0, 0, 1.33), segments=16)
+b.cyl("body", "gunmetal", 0.16, 0.95, (0, 0, 1.8), segments=8, radius2=0.12)
+for i, angle in enumerate((0, 90, 180, 270), 1):
+    petal = f"petal.{i}"
+    bones += [B.bone(petal, spot(angle, 0.97, RIM), "body", spot(angle, 1, 0)),
+              B.bone(f"bay.{i}", spot(angle, 0.52, RIM), "body")]
+    shell(petal, "crimson", "red_dark", 1.0, 0.98, RIM, angle, 43, 0.07)
+    stamp(petal, eyes, spot(angle, 0.93, RIM + 0.34), angle, lean=-22)
+    stamp(f"bay.{i}", tucked_pincer, spot(angle, 0.52, RIM), angle)
+bones += [
+    B.bone("head", (0, 0, 2.3), "body"),
+    B.bone("bay.5", (0, 0, 2.27), "body"),
+    B.bone("aim", (0, 0, GUN_Z), "bay.5"),
+    B.bone("eye", (0, -0.18, GUN_Z - 0.0125), "aim"),
+    B.bone("gun", (0, 0, GUN_Z + 0.125), "aim"),
+    B.bone("muzzle", (0, -0.58, GUN_Z + 0.125), "gun"),
+]
+b.cyl("head", "ink", 0.27, 0.08, (0, 0, 2.29), segments=8, radius2=0.2)
+b.cyl("bay.5", "gunmetal", 0.125, 0.125, (0, 0, 2.38), segments=8)
+b.box("aim", "olive", (0.3, 0.325, 0.15), (0, 0, GUN_Z), bevel=0.019)
+b.box("aim", "ink", (0.2, 0.025, 0.11), (0, -0.162, GUN_Z - 0.0125))
+b.box("aim", "red", (0.15, 0.015, 0.044), (0, -0.177, GUN_Z - 0.0125))
+b.box("gun", "gunmetal", (0.14, 0.275, 0.1), (0, 0.06, GUN_Z + 0.125), bevel=0.015)
+b.cyl("gun", "steel", 0.04, 0.4, (0, -0.26, GUN_Z + 0.125), rot=(90, 0, 0), segments=6)
+b.cyl("gun", "ink", 0.056, 0.09, (0, -0.5, GUN_Z + 0.125), rot=(90, 0, 0), segments=6)
+b.cyl("gun", "red", 0.035, 0.015, (0, -0.547, GUN_Z + 0.125), rot=(90, 0, 0), segments=6)
 
 objs = b.build("P_")
 arm = B.armature("enemy_titan", bones)
@@ -197,10 +162,23 @@ def planted(frame, drop, slide=0.0):
     return frame, 0, lift, math.degrees(shin0 - shin1) - lift
 
 
-B.clip(arm, "idle", 91, {
-    "body": B.cycle(91, [W(0, 0, 0), W(0, 0, -0.03)], "loc"),
-    "bay.5": B.cycle(91, [(0, 0, 0), (0, 35, 0), (0, 0, 0), (0, -35, 0)]),
-}, loop=True)
+SKIP = ("aim", "eye", "muzzle")
+FALL = 0.8
+
+
+def sink(poses):
+    """Keys the hull's height on every frame, with the feet planted. poses: [(frame, drop, ease)],
+    where `ease` > 1 speeds up into the pose and < 1 slows down into it."""
+    drops = [(1, poses[0][1])]
+    for (f0, d0, _), (f1, d1, ease) in zip(poses, poses[1:]):
+        drops += [(f, d0 + (d1 - d0) * ((f - f0) / (f1 - f0)) ** ease) for f in range(f0 + 1, f1 + 1)]
+    return B.keys(
+        {"root": [(f, {"loc": W(0, 0, -d)}) for f, d in drops]},
+        *(sp.keys(leg, [planted(f, d, 0.35 * max(0, d) / FALL) for f, d in drops]) for leg in sp.dirs),
+    )
+
+
+B.clip(arm, "idle", 91, {"body": B.cycle(91, [W(0, 0, 0), W(0, 0, -0.03)], "loc")}, loop=True, skip=SKIP)
 
 A = [(1, 10, 0, 0), (13, 0, 0, 0), (25, -10, 0, 0), (37, 0, -14, 8), (49, 10, 0, 0)]
 Bp = [(1, -10, 0, 0), (13, 0, -14, 8), (25, 10, 0, 0), (37, 0, 0, 0), (49, -10, 0, 0)]
@@ -210,16 +188,41 @@ B.clip(arm, "walk", 49, B.keys(
         B.cycle(49, [(2, 0, 0), (2, 0, 4), (2, 0, 0), (2, 0, -4)]),
     )},
     sp.keys("FL", A), sp.keys("BR", A), sp.keys("FR", Bp), sp.keys("BL", Bp),
-), loop=True)
+), loop=True, skip=SKIP)
 
-# The hull slams down between its legs, then breaks open.
-FALL = 0.8
-steps = [(1, 0), (4, 0.2), (5, 0.42), (6, 0.66), (7, FALL), (18, FALL)]
-B.clip(arm, "death", 18, B.keys(
-    {"root": [(f, {"loc": W(0, 0, -d)}) for f, d in steps], **opening},
-    *(sp.keys(leg, [planted(f, d, 0.35 * d / FALL) for f, d in steps]) for leg in sp.dirs),
-))
+# Rises high on its legs, hangs there, then drops its whole body on the ground.
+B.clip(arm, "attack", 55, B.keys(
+    sink([(1, 0, 1), (14, -0.42, 0.5), (20, -0.46, 1), (25, FALL, 2), (33, FALL, 1), (55, 0, 0.8)]),
+    {"body": [(1, {}), (14, {"rot": (-5, 0, 0)}), (20, {"rot": (-6, 0, 0)}), (25, {}), (55, {})]},
+), skip=SKIP)
+
+B.clip(arm, "fire", 43, B.keys(
+    sink([(1, 0, 1), (8, 0.1, 0.6), (34, 0.1, 1), (43, 0, 1)]),
+    {"gun": [(1, {}), (8, {"loc": W(0, 0.03, 0)}), (31, {"loc": W(0, 0.03, 0)}), (33, {"loc": W(0, 0.14, 0)}), (43, {})]},
+), skip=SKIP)
+
+B.clip(arm, "hit", 11, B.keys(
+    sink([(1, 0, 1), (3, 0.06, 1), (11, 0, 1)]),
+    {"body": [(1, {}), (3, {"rot": (-4, 0, -3)}), (7, {"rot": (1.5, 0, 1)}), (11, {})]},
+), skip=SKIP)
+
+B.clip(arm, "death", 16, B.keys(
+    sink([(1, 0, 1), (9, FALL, 2), (11, FALL - 0.07, 1), (13, FALL, 1), (16, FALL, 1)]),
+), skip=SKIP)
+
+# Lies still, rattles twice as the passengers push from inside, then bursts open.
+BURST = 28
+RATTLE = [(1, {}), (12, {}), (13, {"rot": (0, 0, 1.5)}), (14, {"rot": (0, 0, -1.5)}), (15, {}), (20, {}),
+          (21, {"rot": (0, 0, 2)}), (22, {"rot": (0, 0, -2)}), (23, {"rot": (0, 0, 1.5)}), (24, {}), (38, {})]
+B.clip(arm, "open", 38, B.keys(
+    sink([(1, FALL, 1), (38, FALL, 1)]),
+    {"body": RATTLE},
+    {f"petal.{i}": [
+        (1, {}), (12 + i % 2, {}), (14, {"rot": (5, 0, 0)}), (16, {}), (20, {}), (22, {"rot": (9, 0, 0)}), (24, {"rot": (3, 0, 0)}),
+        (BURST, {"rot": (3, 0, 0)}), (33, {"rot": (112, 0, 0)}), (35, {"rot": (102, 0, 0)}), (38, {"rot": (106, 0, 0)}),
+    ] for i in range(1, 5)},
+), skip=SKIP)
 
 B.check_floor(arm, tol=0.03)
-B.export_glb(os.path.join(B.MODELS_OUT, "review", f"enemy_titan_{LOOK}.glb"))
+B.export_glb(os.path.join(B.MODELS_OUT, "review", "enemy_titan.glb"), SKIP)
 print(f"[botlib] tris={B.tri_count()}")

@@ -41,6 +41,12 @@ export class CoopRoom extends Room<{ client: CoopClient }> {
 			if (reason)
 				client.send("rejected", { wordId: submission.wordId, reason });
 		},
+		pause: (client: CoopClient) => {
+			if (this.game.pause(client.sessionId)) this.announcePause();
+		},
+		resume: () => {
+			if (this.game.resume()) this.announcePause();
+		},
 		restart: () => {
 			if (this.game.restart()) this.announceRun();
 		},
@@ -73,7 +79,8 @@ export class CoopRoom extends Room<{ client: CoopClient }> {
 
 	/** The game waits while nobody is connected, so a lone player who drops comes back to the same moment. */
 	private advance(dt: number) {
-		if (this.listening.size === 0 || this.game.isOver) return;
+		const isWaiting = this.listening.size === 0 || this.game.pausedBy !== null;
+		if (isWaiting || this.game.isOver) return;
 		this.game.step(dt);
 		this.steps++;
 		if (this.steps % STEPS_PER_UPDATE === 0 || this.game.isOver)
@@ -91,6 +98,11 @@ export class CoopRoom extends Room<{ client: CoopClient }> {
 	private announceRun() {
 		for (const client of this.listening)
 			client.send("start", this.game.startFor(client.sessionId));
+	}
+
+	private announcePause() {
+		const { pausedBy } = this.game;
+		for (const client of this.listening) client.send("pause", { pausedBy });
 	}
 
 	private stopSendingTo(sessionId: string) {

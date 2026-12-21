@@ -26,7 +26,10 @@ export interface ServerMessages {
 		readonly run: number;
 		readonly seed: number;
 		readonly snapshot: Snapshot;
+		readonly pausedBy: string | null;
 	};
+	/** Sent to everyone when the game stops or goes on; `pausedBy` is the name of whoever stopped it. */
+	pause: { readonly pausedBy: string | null };
 	update: {
 		readonly snapshot: SnapshotUpdate;
 		readonly events: readonly GameEvent[];
@@ -38,6 +41,9 @@ export interface ClientMessages {
 	/** The client is listening. Nothing is sent to it before this, or after a dropped connection until it repeats this. */
 	ready: undefined;
 	word: WordSubmission;
+	/** Stops the game for the whole room until anyone sends `resume`. */
+	pause: undefined;
+	resume: undefined;
 	/** Starts a new run; ignored unless the current one is over. */
 	restart: undefined;
 }

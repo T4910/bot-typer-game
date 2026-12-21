@@ -50,6 +50,31 @@ describe("CoopGame", () => {
 		expect(snapshot.players.map((p) => p.name)).toEqual(["Ada", "Bo"]);
 	});
 
+	it("pauses for the whole team, naming who did it, until anyone resumes", () => {
+		const game = newGame();
+		game.join("a", "Ada");
+		game.join("b", "Bo");
+		const [word] = game.startFor("b").snapshot.floor.words;
+		if (!word) throw new Error("no floor words");
+		const submission = { seq: 1, wordId: word.id, text: word.text };
+		expect(game.pause("a")).toBe(true);
+		expect(game.pause("b")).toBe(false);
+		expect(game.startFor("b").pausedBy).toBe("Ada");
+		expect(game.submit("b", submission)).toBe("not-playing");
+		game.leave("a");
+		expect(game.resume()).toBe(true);
+		expect(game.resume()).toBe(false);
+		expect(game.submit("b", submission)).toBeNull();
+	});
+
+	it("cannot pause a finished run or for a stranger", () => {
+		const game = newGame();
+		game.join("a", "Ada");
+		expect(game.pause("stranger")).toBe(false);
+		playOut(game);
+		expect(game.pause("a")).toBe(false);
+	});
+
 	it("starts a new run for someone who joins a finished one", () => {
 		const game = newGame();
 		game.join("a", "Ada");

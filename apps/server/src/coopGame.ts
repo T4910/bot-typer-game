@@ -25,6 +25,7 @@ export class CoopGame {
 	private run = 0;
 	private seed = 0;
 	private world: World;
+	private pauser: string | null = null;
 
 	constructor(private readonly nextSeed: () => number) {
 		this.world = this.beginRun();
@@ -32,6 +33,25 @@ export class CoopGame {
 
 	get isOver() {
 		return this.world.phase === "over";
+	}
+
+	get pausedBy() {
+		return this.pauser;
+	}
+
+	/** Returns whether the game was running and has now stopped. */
+	pause(id: string): boolean {
+		const member = this.members.get(id);
+		if (!member || this.pauser !== null || this.isOver) return false;
+		this.pauser = member.name;
+		return true;
+	}
+
+	/** Returns whether the game was paused and now goes on. */
+	resume(): boolean {
+		if (this.pauser === null) return false;
+		this.pauser = null;
+		return true;
 	}
 
 	/** Returns whether the newcomer brought a finished game back to life. */
@@ -59,6 +79,7 @@ export class CoopGame {
 	}
 
 	submit(id: string, submission: WordSubmission): RejectReason | null {
+		if (this.pauser !== null) return "not-playing";
 		const result = submitWord(this.world, id, submission);
 		return result.ok ? null : result.reason;
 	}
@@ -66,7 +87,12 @@ export class CoopGame {
 	startFor(id: string): ServerMessages["start"] {
 		const view = snapshot(this.world, id);
 		this.rememberFloor(id, view.floor.version);
-		return { run: this.run, seed: this.seed, snapshot: view };
+		return {
+			run: this.run,
+			seed: this.seed,
+			snapshot: view,
+			pausedBy: this.pauser,
+		};
 	}
 
 	viewFor(id: string): ServerMessages["update"]["snapshot"] {

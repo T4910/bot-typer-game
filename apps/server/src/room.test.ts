@@ -19,6 +19,7 @@ interface Guest {
 	readonly room: Room;
 	readonly starts: ServerMessages["start"][];
 	readonly updates: Update[];
+	readonly pauses: ServerMessages["pause"][];
 	readonly rejected: ServerMessages["rejected"][];
 }
 
@@ -26,10 +27,17 @@ let guests: Guest[] = [];
 
 async function enter(joining: Promise<Room>): Promise<Guest> {
 	const room = await joining;
-	const guest: Guest = { room, starts: [], updates: [], rejected: [] };
+	const guest: Guest = {
+		room,
+		starts: [],
+		updates: [],
+		pauses: [],
+		rejected: [],
+	};
 	guests.push(guest);
 	room.onMessage("start", (m: ServerMessages["start"]) => guest.starts.push(m));
 	room.onMessage("update", (m: Update) => guest.updates.push(m));
+	room.onMessage("pause", (m: ServerMessages["pause"]) => guest.pauses.push(m));
 	room.onMessage("rejected", (m: ServerMessages["rejected"]) =>
 		guest.rejected.push(m),
 	);
@@ -85,6 +93,23 @@ describe("the co-op room", () => {
 		await expect
 			.poll(() => rejected)
 			.toEqual([{ wordId: "nope", reason: "unknown-word" }]);
+	});
+
+	it("stands still while anyone has paused it, and tells newcomers", async () => {
+		const host = await create({ name: "Ada", private: true });
+		const join = (name: string) =>
+			enter(client.joinById(host.room.roomId, { name }));
+		const guest = await join("Bo");
+		host.room.send("pause");
+		await expect.poll(() => guest.pauses).toEqual([{ pausedBy: "Ada" }]);
+		const seen = guest.updates.length;
+		const late = await join("Cy");
+		expect(late.starts[0]?.pausedBy).toBe("Ada");
+		await new Promise((resolve) => setTimeout(resolve, 300));
+		expect(guest.updates).toHaveLength(seen);
+		guest.room.send("resume");
+		await expect.poll(() => host.pauses.at(-1)).toEqual({ pausedBy: null });
+		await expect.poll(() => guest.updates.length).toBeGreaterThan(seen);
 	});
 
 	it("waits for a lone player who drops, then sends them everything again", async () => {

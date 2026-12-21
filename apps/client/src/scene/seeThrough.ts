@@ -2,17 +2,17 @@ import type { Tower, Vec } from "@bot-typer/sim";
 import { type Camera, OrthographicCamera, Vector3 } from "three";
 
 export interface Viewpoint {
-	readonly camera: Vector3;
-	/** The way towards the camera from every spot in an orthographic view; null if lines of sight meet at the camera. */
-	readonly parallel: Vector3 | null;
+	readonly position: Vector3;
+	/** The same from every spot in an orthographic view; null if lines of sight meet at the camera. */
+	readonly towardsCamera: Vector3 | null;
 }
 
 /** Long enough to leave the city from any spot on the ground. */
 const SIGHT_LENGTH = 100;
 
 export const viewpointOf = (camera: Camera): Viewpoint => ({
-	camera: camera.position,
-	parallel:
+	position: camera.position,
+	towardsCamera:
 		camera instanceof OrthographicCamera
 			? camera.getWorldDirection(new Vector3()).multiplyScalar(-SIGHT_LENGTH)
 			: null,
@@ -57,7 +57,7 @@ function crosses(slabs: readonly Slab[]): boolean {
 export function hidesBot(
 	{ center, w, h, top }: Tower,
 	bot: Vec,
-	{ camera, parallel }: Viewpoint,
+	{ position, towardsCamera }: Viewpoint,
 ): boolean {
 	const halfW = w / 2;
 	const halfH = h / 2;
@@ -66,9 +66,9 @@ export function hidesBot(
 		const z = bot.y + dz - center.y;
 		if (Math.abs(x) < halfW && Math.abs(z) < halfH) return false;
 		return crosses([
-			[x, parallel?.x ?? camera.x - bot.x - dx, -halfW, halfW],
-			[z, parallel?.z ?? camera.z - bot.y - dz, -halfH, halfH],
-			[0, parallel?.y ?? camera.y, 0, top],
+			[x, towardsCamera?.x ?? position.x - bot.x - dx, -halfW, halfW],
+			[z, towardsCamera?.z ?? position.z - bot.y - dz, -halfH, halfH],
+			[0, towardsCamera?.y ?? position.y, 0, top],
 		]);
 	});
 }

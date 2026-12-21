@@ -80,8 +80,8 @@ describe("hidesBot", () => {
 	isoCamera.lookAt(0, 0, 0);
 	const iso = viewpointOf(isoCamera);
 	const chase: Viewpoint = {
-		camera: new Vector3(0, 3.6, 5.5),
-		parallel: null,
+		position: new Vector3(0, 3.6, 5.5),
+		towardsCamera: null,
 	};
 
 	it("is true for a tower between the bot and the camera", () => {

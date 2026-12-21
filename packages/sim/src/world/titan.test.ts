@@ -75,10 +75,33 @@ describe("a titan's slam", () => {
 		);
 	});
 
+	it("reaches a player in a nook too narrow for the titan", () => {
+		const rows = OPEN_ROWS.map((row, y) => (y === 0 ? "BBBB.BBBBBBB" : row));
+		const map = { ...arena(rows), portals: [vec(11, 11)] };
+		const world = quietWorld("single", map);
+		const player = addPlayer(world, "p", "P");
+		player.hp = Number.POSITIVE_INFINITY;
+		player.pos = vec(4.5, 0.5);
+		spawnEnemy(world, "titan", 3, vec(6.5, 8.5));
+		expect(run(world, 25)).toContainEqual(
+			expect.objectContaining({ type: "playerHit", source: "slam" }),
+		);
+	});
+
+	it("doesn't wait for the gun to reload", () => {
+		const { world, player, titan } = facingTitan(vec(1.5, 5.5));
+		while (!drainEvents(world).some((e) => e.type === "fired")) step(world, DT);
+		player.pos = vec(titan.pos.x + 2, titan.pos.y);
+		step(world, DT);
+		step(world, DT);
+		expect(titan.attack.phase).toBe("windup");
+	});
+
 	it("leaves the titan standing until it has got up again", () => {
 		const { world, titan } = facingTitan(vec(3.4, 5.5));
 		untilWindup(world, titan);
 		run(world, TITAN.windup + 2 * DT);
+		submit(world, "p", titan.words[0]);
 		player0(world).pos = vec(10.5, 5.5);
 		const before = { ...titan.pos };
 		run(world, TITAN.slamRecovery - 0.2);

@@ -56,6 +56,7 @@ export interface Enemy {
 	words: Word[];
 	stunnedUntil: number;
 	attack: EnemyAttack;
+	gunReadyAt: number;
 }
 
 export interface Bullet {

@@ -67,6 +67,7 @@ export function spawnEnemy(
 		),
 		stunnedUntil: 0,
 		attack: { phase: "ready" },
+		gunReadyAt: 0,
 	};
 	world.enemies.set(enemy.id, enemy);
 	emit(world, {
@@ -129,7 +130,10 @@ export function hitEnemy(
 		destroyEnemy(world, enemy, shooter);
 		return true;
 	}
-	enemy.stunnedUntil = world.time + CONFIG.enemy.stun;
+	enemy.stunnedUntil = Math.max(
+		enemy.stunnedUntil,
+		world.time + CONFIG.enemy.stun,
+	);
 	if (enemy.attack.phase === "windup" || enemy.attack.phase === "aiming") {
 		const recovery = CONFIG.enemy[enemy.kind].interruptedCooldown;
 		enemy.attack = {
@@ -151,6 +155,7 @@ function groundNear(map: GameMap, t: TileCoord): TileCoord[] {
 	const free = side
 		.flatMap((dy) => side.map((dx) => vec(t.x + dx, t.y + dy)))
 		.filter(({ x, y }) => isWalkable(map, x, y));
+	if (free.length === 0) return [];
 	const nearest = Math.min(...free.map((at) => dist(at, t)));
 	return free.filter((at) => dist(at, t) === nearest);
 }
@@ -353,7 +358,8 @@ function takeAim(
 	if (attack.phase === "aiming") {
 		if (world.time < attack.until) return true;
 		fireBullet(world, enemy, attack.aimAt);
-		enemy.attack = { phase: "cooldown", until: world.time + gun.cooldown };
+		enemy.attack = { phase: "ready" };
+		enemy.gunReadyAt = world.time + gun.cooldown;
 		return true;
 	}
 
@@ -361,6 +367,7 @@ function takeAim(
 	const canAim =
 		attack.phase === "ready" &&
 		world.time >= enemy.stunnedUntil &&
+		world.time >= enemy.gunReadyAt &&
 		range >= gun.minRange &&
 		range <= gun.maxRange &&
 		hasLineOfSight(world.map, enemy.pos, target.pos);

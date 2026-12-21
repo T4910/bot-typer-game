@@ -79,6 +79,15 @@ describe("Playback", () => {
 		expect(shownTime(playback)).toBeCloseTo(0.2);
 	});
 
+	it("shows a change made while the clock stood still, and its events once", () => {
+		const playback = new Playback(at(1));
+		playback.advance(FRAME);
+		playback.push({ ...at(1), phase: "over" }, [{ type: "gameOver" }]);
+		expect(playback.advance(FRAME)).toEqual([{ type: "gameOver" }]);
+		expect(playback.advance(FRAME)).toEqual([]);
+		expect(playback.frame().curr.phase).toBe("over");
+	});
+
 	it("skips ahead after a long gap and forgets what a hidden tab missed", () => {
 		const playback = new Playback(at(0));
 		for (let i = 1; i <= 900; i++) playback.push(at(i * INTERVAL), [wave(i)]);
@@ -216,6 +225,25 @@ describe("createCoopSession", () => {
 		link.receiveStart({ ...start, snapshot: at(0.1) });
 		session.advance(0.5);
 		expect(enemyWords(session)).toEqual(["bolt", "gear", "spring"]);
+	});
+
+	it("shows how a paused game ended, live or after reconnecting", () => {
+		const ended: Snapshot = { ...FIRST, phase: "over" };
+		const live = joined();
+		const watching = createCoopSession(live.link);
+		live.link.receiveUpdate({
+			snapshot: ended,
+			events: [{ type: "gameOver" }],
+		});
+		expect(watching.advance(FRAME)).toEqual([{ type: "gameOver" }]);
+		expect(watching.frame().curr.phase).toBe("over");
+
+		const dropped = joined();
+		const returning = createCoopSession(dropped.link);
+		dropped.link.receiveUpdate({ snapshot: at(0.1), events: [wave(1)] });
+		dropped.link.receiveStart({ ...dropped.start, snapshot: ended });
+		expect(returning.advance(FRAME)).toEqual([]);
+		expect(returning.frame().curr.phase).toBe("over");
 	});
 
 	it("draws a shot once even if it reaches the server after a reconnection", () => {

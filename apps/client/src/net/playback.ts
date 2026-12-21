@@ -42,14 +42,32 @@ export class Playback {
 		this.time = Math.min(newest, Math.max(this.time, next));
 
 		const events: GameEvent[] = [];
-		while (this.curr.time < this.time) {
-			const arrival = this.queue.shift();
-			if (!arrival) break;
-			this.prev = this.curr;
+		while (this.isNextDue()) {
+			const arrival = this.queue.shift() as Arrival;
+			if (!this.isRevision(arrival)) this.prev = this.curr;
 			this.curr = arrival.snapshot;
 			events.push(...arrival.events);
 		}
 		return events;
+	}
+
+	/** Shows `snapshot` at once and forgets whatever was still waiting. */
+	reset(snapshot: Snapshot) {
+		this.queue.length = 0;
+		this.prev = snapshot;
+		this.curr = snapshot;
+		this.time = snapshot.time;
+	}
+
+	/** The game's clock stands still while it is paused, so its state can change without it. */
+	private isRevision({ snapshot }: Arrival) {
+		return snapshot.time <= this.curr.time;
+	}
+
+	private isNextDue() {
+		const [next] = this.queue;
+		if (!next) return false;
+		return this.curr.time < this.time || this.isRevision(next);
 	}
 
 	frame(): Frame {

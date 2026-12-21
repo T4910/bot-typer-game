@@ -69,7 +69,7 @@ export function createCoopSession(link: CoopLink): GameSession {
 		},
 		resync(snapshot) {
 			unanswered.clear();
-			playback.push(snapshot, []);
+			playback.reset(snapshot);
 			refresh();
 		},
 		rejected(wordId, reason) {

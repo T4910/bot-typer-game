@@ -40,7 +40,7 @@ export function createCoopSession(link: CoopLink): GameSession {
 	const playback = new Playback(first);
 	/** Words the server has yet to answer for, hidden until it does. */
 	const unanswered = new Set<string>();
-	/** Words whose shot is already on screen, so the server's copy is skipped. */
+	/** Words whose shot is already on screen, so the server's copy is skipped. Kept until an update no longer has the word. */
 	const drawn = new Set<string>();
 	let pending: SessionEvent[] = [];
 	let shown = first;
@@ -53,8 +53,20 @@ export function createCoopSession(link: CoopLink): GameSession {
 		shown = withoutWords(curr, unanswered);
 	};
 
+	const isAlreadyDrawn = (event: SessionEvent) =>
+		event.type === "shot" &&
+		event.playerId === playerId &&
+		drawn.has(event.wordId);
+
 	const stopListening = link.listen({
-		update: (snapshot, events) => playback.push(snapshot, events),
+		update(snapshot, events) {
+			playback.push(
+				snapshot,
+				events.filter((e) => !isAlreadyDrawn(e)),
+			);
+			const present = wordIds(snapshot);
+			for (const id of drawn) if (!present.has(id)) drawn.delete(id);
+		},
 		resync(snapshot) {
 			unanswered.clear();
 			playback.push(snapshot, []);
@@ -85,11 +97,6 @@ export function createCoopSession(link: CoopLink): GameSession {
 		});
 	};
 
-	const isAlreadyDrawn = (event: SessionEvent) =>
-		event.type === "shot" &&
-		event.playerId === playerId &&
-		drawn.has(event.wordId);
-
 	return {
 		playerId,
 		map,
@@ -98,8 +105,7 @@ export function createCoopSession(link: CoopLink): GameSession {
 		advance(seconds) {
 			if (disposed) return [];
 			const before = playback.frame().curr;
-			const arrived = playback.advance(seconds);
-			const events = [...pending, ...arrived.filter((e) => !isAlreadyDrawn(e))];
+			const events = [...pending, ...playback.advance(seconds)];
 			pending = [];
 			if (playback.frame().curr !== before) refresh();
 			return events;

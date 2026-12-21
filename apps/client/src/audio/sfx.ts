@@ -12,6 +12,7 @@ export type Sound =
 	| "fire"
 	| "stuck"
 	| "blast"
+	| "pop"
 	| "wave"
 	| "cleared"
 	| "down"
@@ -64,6 +65,10 @@ const TONES: Record<Sound, readonly Tone[]> = {
 	blast: [
 		{ type: "noise", from: 6000, to: 50, duration: 0.9, volume: 0.3 },
 		{ type: "sine", from: 160, to: 30, duration: 0.9, volume: 0.3 },
+	],
+	pop: [
+		{ type: "noise", from: 4000, to: 200, duration: 0.3, volume: 0.18 },
+		{ type: "square", from: 300, to: 60, duration: 0.2, volume: 0.06 },
 	],
 	wave: [
 		{ type: "triangle", from: 440, to: 440, duration: 0.15, volume: 0.08 },

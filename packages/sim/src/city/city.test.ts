@@ -112,7 +112,10 @@ describe("city maps", () => {
 	it("keeps the endless city the same wherever the window is", () => {
 		const here = endlessCity(5, vec(0, 0));
 		const there = endlessCity(5, vec(-40, 33));
-		expect(there.origin).toEqual(vec(-96, 0));
+		const reach = CONFIG.city.windowReach;
+		expect(there.origin).toEqual(
+			vec((-2 - reach) * CHUNK, (1 - reach) * CHUNK),
+		);
 		let shared = 0;
 		there.tiles.forEach((tile, i) => {
 			const at = tileAt(there, i);
@@ -120,7 +123,7 @@ describe("city maps", () => {
 			shared++;
 			expect(here.tiles[tileIndex(here, at)]).toBe(tile);
 		});
-		expect(shared).toBe(CHUNK * 2 * CHUNK);
+		expect(shared).toBe((2 * reach - 1) * 2 * reach * CHUNK * CHUNK);
 	});
 
 	it("always leaves a whole chunk between the player and the window's edge", () => {

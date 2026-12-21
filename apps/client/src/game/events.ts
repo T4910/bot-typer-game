@@ -137,6 +137,15 @@ export function applyEvent(
 			burst(runtime, event.pos, PALETTE.enemyGlow, 1);
 			play("open");
 			return {};
+		case "exploded":
+			runtime.blasts.push({
+				at: event.pos,
+				radius: CONFIG.enemy.runner.explosion.radius,
+				born: runtime.clock,
+			});
+			burst(runtime, event.pos, PALETTE.stickyGlow, 0.4);
+			play("pop");
+			return {};
 		case "slammed":
 			play("slam");
 			return {};
@@ -174,7 +183,11 @@ export function applyEvent(
 			play("miss");
 			return { banner: "Out of time" };
 		case "stickyBlast":
-			runtime.blasts.push({ at: event.pos, born: runtime.clock });
+			runtime.blasts.push({
+				at: event.pos,
+				radius: CONFIG.sticky.blastRadius,
+				born: runtime.clock,
+			});
 			if (event.playerId === me)
 				runtime.shakeUntil = runtime.clock + SHAKE_TIME;
 			play("blast");

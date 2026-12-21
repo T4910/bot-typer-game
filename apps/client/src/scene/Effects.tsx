@@ -1,4 +1,3 @@
-import { CONFIG } from "@bot-typer/sim";
 import { useFrame } from "@react-three/fiber";
 import { useMemo, useRef } from "react";
 import {
@@ -193,7 +192,7 @@ function Bursts() {
 	);
 }
 
-/** A ring that sweeps from a sticky player to as far as the move reaches. */
+/** A ring that sweeps out from a sticky player or an exploding runner, as far as the blast reaches. */
 function Blasts() {
 	const runtime = useRuntime();
 	const mesh = useRef<InstancedMesh>(null);
@@ -203,7 +202,7 @@ function Blasts() {
 		const blasts = runtime.blasts.slice(-MAX_BLASTS);
 		blasts.forEach((blast, i) => {
 			const left = 1 - (runtime.clock - blast.born) / BLAST_LIFE;
-			const reach = (1 - left ** 3) * CONFIG.sticky.blastRadius;
+			const reach = (1 - left ** 3) * blast.radius;
 			dummy.position.set(blast.at.x, BLAST_HEIGHT, blast.at.y);
 			dummy.rotation.set(-Math.PI / 2, 0, 0);
 			dummy.scale.setScalar(reach);

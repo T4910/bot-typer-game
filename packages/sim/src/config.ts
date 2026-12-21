@@ -4,7 +4,7 @@ export const CONFIG = {
 
 	/** In chunks. */
 	city: {
-		windowReach: 1,
+		windowReach: 2,
 		boundedReach: 1,
 	},
 
@@ -29,10 +29,10 @@ export const CONFIG = {
 	enemy: {
 		stun: 0.25,
 		directChaseRange: 3,
-		recallDistance: 31,
+		recallDistance: 27,
 		/** Some of these keep coming however far the players run, until they are this far away. */
 		followers: { kinds: ["jammer", "titan"], share: 0.4, recallDistance: 60 },
-		chaseWalk: 45,
+		chaseWalk: 64,
 		pincer: {
 			words: 3,
 			knockback: 0.4,
@@ -86,7 +86,9 @@ export const CONFIG = {
 			interruptedCooldown: 0,
 			damage: 5,
 			/** The chance of wearing out after one bite, two, three or four. */
-			biteOdds: [0.6, 0.2, 0.15, 0.05],
+			biteOdds: [0.85, 0.1, 0.03, 0.02],
+			/** A shot runner always blows up, stripping a word off the enemies beside it; a worn-out one sometimes does, and then hurts players too. */
+			explosion: { radius: 1.5, damage: 10, wornOutChance: 0.3 },
 			hitsEveryone: false,
 			playerKnockback: 0,
 		},
@@ -156,7 +158,7 @@ export const CONFIG = {
 		tier2: { fromWave: 3, perWave: 0.15, max: 0.6 },
 		tier3: { fromWave: 5, perWave: 0.06, max: 0.3 },
 		portalClearance: 0.9,
-		portalDistance: { min: 9, max: 30 },
+		portalDistance: { min: 9, max: 25 },
 		portalChoices: 3,
 		/** A player this close to a portal may draw the wave's next enemy out of it. */
 		ambush: { reach: 4, chancePerSecond: 0.5 },

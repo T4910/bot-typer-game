@@ -5,7 +5,7 @@ import { poolWords } from "../words";
 import { spawnEnemy } from "./enemies";
 import { addPlayer } from "./players";
 import { isJammed, snapshot } from "./snapshot";
-import { drainEvents, type GameMode, type World } from "./state";
+import { createWorld, drainEvents, type GameMode, type World } from "./state";
 import { step } from "./step";
 import {
 	arena,
@@ -122,6 +122,53 @@ describe("runner enemies", () => {
 		expect(player.hp).toBe(CONFIG.player.maxHp);
 		expect(world.enemies.has(runner.id)).toBe(true);
 		expect(runner.bitesLeft).toBe(before);
+	});
+});
+
+describe("exploding runners", () => {
+	function crowd() {
+		const world = quietWorld();
+		const player = addPlayer(world, "p", "P");
+		player.pos = vec(1.5, 5.5);
+		const runner = spawnEnemy(world, "runner", 1, vec(6.5, 5.5));
+		const pincer = spawnEnemy(world, "pincer", 1, vec(7.5, 5.5));
+		const titan = spawnEnemy(world, "titan", 3, vec(6.5, 8));
+		const other = spawnEnemy(world, "runner", 1, vec(5.5, 5.5));
+		for (const e of world.enemies.values())
+			e.stunnedUntil = Number.POSITIVE_INFINITY;
+		drainEvents(world);
+		return { world, player, runner, pincer, titan, other };
+	}
+
+	it("blow up when shot, taking a word off every enemy beside them but a titan", () => {
+		const { world, player, runner, pincer, titan, other } = crowd();
+		expect(submit(world, "p", runner.words[0])).toMatchObject({ ok: true });
+		const types = drainEvents(world).map((e) => e.type);
+		expect(types.filter((t) => t === "exploded")).toHaveLength(2);
+		expect(pincer.words).toHaveLength(CONFIG.enemy.pincer.words - 1);
+		expect(titan.words).toHaveLength(CONFIG.enemy.titan.words);
+		expect(world.enemies.has(other.id)).toBe(false);
+		expect(player.kills).toBe(2);
+	});
+
+	it("only hurt players when they wear out, and not every time", () => {
+		const outcomes = Array.from({ length: 200 }, (_, seed) => {
+			const world = createWorld({ seed, mode: "single", map: arena() });
+			world.wave.nextWaveAt = Number.POSITIVE_INFINITY;
+			addPlayer(world, "p", "P");
+			const runner = spawnEnemy(world, "runner", 1, vec(4.5, 5.5));
+			runner.bitesLeft = 1;
+			return run(world, 2)
+				.filter((e) => e.type === "playerHit")
+				.map((e) => e.source)
+				.join();
+		});
+		const blasts = outcomes.filter((o) => o === "bite,blast").length;
+		const { wornOutChance } = CONFIG.enemy.runner.explosion;
+		expect(blasts / outcomes.length).toBeCloseTo(wornOutChance, 1);
+		expect(outcomes.every((o) => o === "bite" || o === "bite,blast")).toBe(
+			true,
+		);
 	});
 });
 

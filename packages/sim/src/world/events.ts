@@ -1,7 +1,7 @@
 import type { EnemyKind, Tier } from "../config";
 import type { Vec } from "../vec";
 
-export type DamageSource = "claw" | "bite" | "slam" | "bullet";
+export type DamageSource = "claw" | "bite" | "slam" | "bullet" | "blast";
 
 export type GameEvent =
 	| {
@@ -38,6 +38,11 @@ export type GameEvent =
 			readonly projectedBy: string | null;
 			/** Where the titan lies that this enemy jumped out of. */
 			readonly releasedFrom: Vec | null;
+			readonly pos: Vec;
+	  }
+	| {
+			readonly type: "exploded";
+			readonly enemyId: string;
 			readonly pos: Vec;
 	  }
 	| { readonly type: "strikeStart"; readonly enemyId: string }

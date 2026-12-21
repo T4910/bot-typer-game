@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
+import { CHUNK } from "../city";
 import { CONFIG } from "../config";
 import { gridMap } from "../test-grid";
 import { vec } from "../vec";
+import { spawnEnemy } from "./enemies";
 import { addPlayer } from "./players";
 import { createWorld, drainEvents, type World } from "./state";
 import { step } from "./step";
@@ -52,6 +54,23 @@ describe("the endless city", () => {
 		const kept = before.filter((w) => player.floorWords.includes(w));
 		expect(kept.length).toBeGreaterThan(before.length / 2);
 		expect(player.floorWords.length).toBeGreaterThan(kept.length);
+	});
+
+	it("keeps a far follower where it is when the player crosses into the next chunk", () => {
+		const world = createWorld({ seed: 4, mode: "single" });
+		world.wave.nextWaveAt = Number.POSITIVE_INFINITY;
+		const player = addPlayer(world, "p", "P");
+		const behind = CONFIG.enemy.followers.recallDistance - 2;
+		const titan = spawnEnemy(world, "titan", 3, vec(31.5 - behind, 0.5));
+		Object.assign(titan, { follows: true, stunnedUntil: Infinity });
+		player.pos = vec(31.5, 0.5);
+		step(world, DT);
+		const before = { ...titan.pos };
+		player.pos = vec(32.5, 0.5);
+		step(world, DT);
+		expect(world.map.origin.x).toBe(-CHUNK);
+		expect(world.enemies.has(titan.id)).toBe(true);
+		expect(titan.pos.x - before.x).toBeCloseTo(0, 3);
 	});
 
 	it("brings outrun enemies back through nearer portals without losing any", () => {

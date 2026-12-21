@@ -36,9 +36,10 @@ export interface Burst {
 	readonly color: string;
 }
 
-/** A sticky move going off. */
+/** A ring sweeping out from a sticky move or an exploding runner. */
 export interface Blast {
 	readonly at: Vec;
+	readonly radius: number;
 	readonly born: number;
 }
 

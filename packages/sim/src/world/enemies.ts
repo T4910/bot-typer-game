@@ -17,6 +17,7 @@ import { fireBullet } from "./bullets";
 import type { DamageSource } from "./events";
 import { groundFor } from "./ground";
 import { damagePlayer } from "./players";
+import { award } from "./score";
 import {
 	type Enemy,
 	emit,
@@ -86,7 +87,8 @@ export function spawnEnemy(
 		attack: { phase: "ready" },
 		gunReadyAt: 0,
 		follows: isFollower(world, kind),
-		bitesLeft: kind === "runner" ? rollBites(world.rng) : 0,
+		bitesLeft:
+			kind === "runner" && projectedBy === null ? rollBites(world.rng) : 0,
 	};
 	world.enemies.set(enemy.id, enemy);
 	emit(world, {
@@ -137,6 +139,37 @@ export function destroyEnemy(world: World, enemy: Enemy, by: Player | null) {
 	}
 }
 
+const isRealRunner = (enemy: Enemy) =>
+	enemy.kind === "runner" && enemy.projectedBy === null;
+
+/** A runner blowing up as it dies: every enemy beside it but a titan loses a word, and if nobody shot it, the players beside it are hurt. */
+function explode(world: World, runner: Enemy, shooter: Player | null) {
+	const { radius, damage } = CONFIG.enemy.runner.explosion;
+	const at = vec(runner.pos.x, runner.pos.y);
+	emit(world, { type: "exploded", enemyId: runner.id, pos: at });
+	if (shooter === null) {
+		for (const player of exposedPlayers(world))
+			if (dist(player.pos, at) <= radius + CONFIG.player.radius)
+				damagePlayer(world, player, damage, "blast", at);
+	}
+	const caught = [...world.enemies.values()].filter(
+		(e) =>
+			e.kind !== "titan" && dist(e.pos, at) <= radius + enemyRadius(e.kind),
+	);
+	for (const enemy of caught)
+		if (world.enemies.has(enemy.id)) loseWord(world, enemy, shooter);
+}
+
+function loseWord(world: World, enemy: Enemy, shooter: Player | null) {
+	if (enemy.words.length > 1) {
+		enemy.words = enemy.words.slice(1);
+		return;
+	}
+	destroyEnemy(world, enemy, shooter);
+	if (shooter && enemy.projectedBy === null) award(shooter, 0, enemy.tier);
+	if (isRealRunner(enemy)) explode(world, enemy, shooter);
+}
+
 /** Removes one word; returns true if that was the enemy's last word. */
 export function hitEnemy(
 	world: World,
@@ -147,6 +180,7 @@ export function hitEnemy(
 	enemy.words = enemy.words.filter((w) => w.id !== wordId);
 	if (enemy.words.length === 0) {
 		destroyEnemy(world, enemy, shooter);
+		if (isRealRunner(enemy)) explode(world, enemy, shooter);
 		return true;
 	}
 	enemy.stunnedUntil = Math.max(
@@ -280,7 +314,10 @@ function updateRunner(world: World, enemy: Enemy, target: Player, dt: number) {
 	const bite = chaseAndStrike(world, enemy, config, "bite", target, dt);
 	if (bite !== "hit") return;
 	enemy.bitesLeft--;
-	if (enemy.bitesLeft === 0) destroyEnemy(world, enemy, null);
+	if (enemy.bitesLeft > 0) return;
+	destroyEnemy(world, enemy, null);
+	if (world.rng.next() < config.explosion.wornOutChance)
+		explode(world, enemy, null);
 }
 
 const gapTo = (enemy: Enemy, target: Player) =>

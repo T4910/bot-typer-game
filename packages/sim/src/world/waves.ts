@@ -1,5 +1,5 @@
 import { CONFIG, type EnemyKind, type Tier } from "../config";
-import { isWalkable, type TileCoord, tileCenter } from "../map";
+import { isWalkable, type TileCoord, tileCenter, tileOf } from "../map";
 import { angleBetween, angleTo, dist, type Vec } from "../vec";
 import { removeEnemy, spawnEnemy } from "./enemies";
 import { groundFor } from "./ground";
@@ -133,7 +133,8 @@ function jammerRim(world: World): Vec | null {
 		.filter(
 			(at) =>
 				Math.abs(dist(at, jammer.pos) - zone) <= band &&
-				distanceToPlayers(world, at) >= playerGap,
+				distanceToPlayers(world, at) >= playerGap &&
+				distanceToPlayers(world, at) <= WAVE.portalDistance.max,
 		);
 	return freeOf(world, spots)[0] ?? null;
 }
@@ -156,21 +157,23 @@ function swarmEntrance(world: World): Vec | null {
 	return slot ?? portal?.at ?? null;
 }
 
-/** A titan needs room around it: the nearest portal that has some, or else a word slot. */
-function titanEntrance(world: World): Vec | null {
-	const { map } = groundFor(world.map, "titan");
+const fitsTitan = (world: World, { x, y }: TileCoord) =>
+	isWalkable(groundFor(world.map, "titan").map, x, y);
+
+/** A titan needs room around it: the nearest portals that have some, or else word slots. */
+function titanEntrances(world: World): Vec[] {
 	const { portals, slots } = world.map;
 	for (const tiles of [portals, slots]) {
-		const roomy = tiles.filter((t) => isWalkable(map, t.x, t.y));
+		const roomy = tiles.filter((t) => fitsTitan(world, t));
 		const found = entrancesIn(world, roomy, WAVE.portalDistance.min);
-		const [entrance] = freeOf(
+		const free = freeOf(
 			world,
 			found.slice(0, WAVE.portalChoices),
 			WAVE.titan.clearance,
 		);
-		if (entrance) return entrance;
+		if (free.length > 0) return free;
 	}
-	return null;
+	return [];
 }
 
 export const hasTitan = (wave: number) =>
@@ -236,16 +239,30 @@ function realEnemies(world: World): number {
 	return count;
 }
 
-type Arrival = WaveState["recalled"][number];
+type Recalled = WaveState["recalled"][number];
 
-const TITAN: Arrival = { kind: "titan", tier: 3 };
+/** Whose turn it is to come out of a portal. */
+type Arrival =
+	| { readonly from: "recalled"; readonly enemy: Recalled }
+	| { readonly from: "titanPlace" }
+	| { readonly from: "roll" };
 
-/** Whose turn it is: an enemy that was outrun, the titan in its last place, or a new roll (null). With `titanFirst`, a waiting titan goes ahead of everyone. */
-function nextInLine(wave: WaveState, titanFirst: boolean): Arrival | null {
+const isTitan = (arrival: Arrival) =>
+	arrival.from === "titanPlace" ||
+	(arrival.from === "recalled" && arrival.enemy.kind === "titan");
+
+/** Outrun enemies come back first, then the titan in its last place. With `titanFirst`, a waiting titan goes ahead of everyone. */
+function nextInLine(wave: WaveState, titanFirst: boolean): Arrival {
 	const { recalled, titanDue, remaining } = wave;
-	const titan = recalled.find((e) => e.kind === "titan") ?? (titanDue && TITAN);
-	if (titanFirst && titan) return titan;
-	return recalled[0] ?? (titanDue && remaining === 1 ? TITAN : null);
+	const recalledTitan = recalled.find((e) => e.kind === "titan");
+	if (titanFirst && recalledTitan)
+		return { from: "recalled", enemy: recalledTitan };
+	if (titanFirst && titanDue) return { from: "titanPlace" };
+	const [first] = recalled;
+	if (first) return { from: "recalled", enemy: first };
+	return titanDue && remaining === 1
+		? { from: "titanPlace" }
+		: { from: "roll" };
 }
 
 function hasRoom(world: World) {
@@ -254,13 +271,27 @@ function hasRoom(world: World) {
 	return wave.remaining > 0 && realEnemies(world) + wave.runnersDue < maxAlive;
 }
 
+/** How far an entrance lies from straight ahead, for the player who faces it most nearly. */
+const offAhead = (world: World, at: Vec) =>
+	Math.min(
+		...alivePlayers(world).map((p) =>
+			angleBetween(p.facing, angleTo(p.pos, at)),
+		),
+	);
+
+/** Free entrances for `arrival`; an outrun enemy comes back in front of the players. */
+function entrancesFor(world: World, arrival: Arrival): Vec[] {
+	const free = isTitan(arrival)
+		? titanEntrances(world)
+		: freeOf(world, portalsInPlay(world));
+	if (arrival.from !== "recalled") return free;
+	return free.sort((a, b) => offAhead(world, a) - offAhead(world, b));
+}
+
 function spawnNext(world: World) {
 	if (!hasRoom(world) || world.time < world.wave.nextSpawnAt) return;
 	const next = nextInLine(world.wave, false);
-	const entrance =
-		next?.kind === "titan"
-			? titanEntrance(world)
-			: (freeOf(world, portalsInPlay(world))[0] ?? null);
+	const [entrance] = entrancesFor(world, next);
 	if (entrance) letOut(world, next, entrance);
 }
 
@@ -273,24 +304,24 @@ function ambush(world: World) {
 		.filter((at) => distanceToPlayers(world, at) <= reach);
 	const [portal] = freeOf(world, near);
 	if (!portal || world.rng.next() >= chancePerSecond / CONFIG.tickRate) return;
-	const roomForTitan =
-		isWalkable(
-			groundFor(world.map, "titan").map,
-			portal.x - 0.5,
-			portal.y - 0.5,
-		) && freeOf(world, [portal], WAVE.titan.clearance).length > 0;
-	const next = nextInLine(world.wave, roomForTitan);
-	if (next?.kind !== "titan" || roomForTitan) letOut(world, next, portal);
+	const titanFits =
+		fitsTitan(world, tileOf(portal)) &&
+		freeOf(world, [portal], WAVE.titan.clearance).length > 0;
+	const next = nextInLine(world.wave, titanFits);
+	if (isTitan(next) && !titanFits) return;
+	letOut(world, next, portal);
 }
 
-function letOut(world: World, next: Arrival | null, entrance: Vec) {
+function letOut(world: World, arrival: Arrival, entrance: Vec) {
 	const { wave } = world;
-	if (next === null) spawnRolled(world, entrance);
-	else {
-		spawnEnemy(world, next.kind, next.tier, entrance);
-		const place = wave.recalled.indexOf(next);
-		if (place >= 0) wave.recalled.splice(place, 1);
-		else wave.titanDue = false;
+	if (arrival.from === "roll") spawnRolled(world, entrance);
+	else if (arrival.from === "titanPlace") {
+		spawnEnemy(world, "titan", 3, entrance);
+		wave.titanDue = false;
+	} else {
+		const { kind, tier } = arrival.enemy;
+		spawnEnemy(world, kind, tier, entrance);
+		wave.recalled.splice(wave.recalled.indexOf(arrival.enemy), 1);
 	}
 	wave.remaining--;
 	wave.nextSpawnAt = world.time + spawnInterval(wave.number);

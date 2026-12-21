@@ -8,7 +8,7 @@ import { addPlayer } from "./players";
 import { createWorld, drainEvents } from "./state";
 import { step } from "./step";
 import { arena, DT, player0, run, submit } from "./test-world";
-import { rollEnemy, swarmSize } from "./waves";
+import { rollEnemy, startSwarm, swarmSize } from "./waves";
 
 function swarmWorld(
 	wave: number,
@@ -25,8 +25,8 @@ function swarmWorld(
 	Object.assign(world.wave, {
 		number: wave,
 		nextWaveAt: null,
-		runnersDue: swarmSize(wave),
 	});
+	startSwarm(world);
 	return { world, portals };
 }
 
@@ -45,7 +45,39 @@ describe("swarms", () => {
 		expect(kindsIn(3)).toEqual(new Set(["pincer", "gunner", "runner"]));
 	});
 
-	it("come one after another out of different portals", () => {
+	it("take one place in the wave", () => {
+		const { world } = swarmWorld(3);
+		const { wave } = world;
+		Object.assign(wave, { runnersDue: 0, remaining: 100 });
+		let before = wave.remaining;
+		while (wave.runnersDue === 0) {
+			before = wave.remaining;
+			world.enemies.clear();
+			wave.nextSpawnAt = world.time;
+			step(world, DT);
+		}
+		expect(wave.remaining).toBe(before - 1);
+		expect([...world.enemies.values()].map((e) => e.kind)).toEqual(["runner"]);
+		expect(wave.runnersDue).toBe(swarmSize(3) - 1);
+	});
+
+	it("leave a gap between one runner and the next", () => {
+		const { world } = swarmWorld(3);
+		const spawnedAt: number[] = [];
+		while (world.wave.runnersDue > 0) {
+			const events = run(world, DT);
+			if (events.some((e) => e.type === "enemySpawned"))
+				spawnedAt.push(world.time);
+		}
+		const [first = 0, second = 0, third = 0] = spawnedAt;
+		expect(spawnedAt).toHaveLength(3);
+		for (const gap of [second - first, third - second])
+			expect(Math.abs(gap - CONFIG.wave.swarm.spawnInterval)).toBeLessThan(
+				2 * DT,
+			);
+	});
+
+	it("come out of different portals", () => {
 		const { world, portals } = swarmWorld(3);
 		const spawned = run(world, 2 * CONFIG.wave.swarm.spawnInterval + 0.1)
 			.filter((e) => e.type === "enemySpawned")
@@ -56,22 +88,31 @@ describe("swarms", () => {
 		);
 	});
 
-	it("still come from three sides where there is only one portal", () => {
-		const portal = vec(20, 36);
-		const { world } = swarmWorld(3, [portal]);
-		const { pos } = player0(world);
-		const spawned = run(world, 2 * CONFIG.wave.swarm.spawnInterval + 0.1)
-			.filter((e) => e.type === "enemySpawned")
-			.map((e) => e.pos);
-		expect(spawned).toHaveLength(3);
-		expect(spawned).toContainEqual(tileCenter(portal));
-		for (const [i, a] of spawned.entries()) {
-			for (const b of spawned.slice(i + 1)) {
-				const apart = angleBetween(angleTo(pos, a), angleTo(pos, b));
-				expect(apart).toBeGreaterThan(CONFIG.wave.swarm.minAngle);
+	it.each([
+		["on their own", 0],
+		["while an earlier swarm is still about", 3],
+	])(
+		"come from three sides where there is only one portal, %s",
+		(_, earlier) => {
+			const portal = vec(20, 36);
+			const { world } = swarmWorld(3, [portal]);
+			const { pos } = player0(world);
+			for (let i = 0; i < earlier; i++)
+				spawnEnemy(world, "runner", 1, vec(8.5 + i * 12, 10.5));
+			drainEvents(world);
+			const spawned = run(world, 2 * CONFIG.wave.swarm.spawnInterval + 0.1)
+				.filter((e) => e.type === "enemySpawned")
+				.map((e) => e.pos);
+			expect(spawned).toHaveLength(3);
+			expect(spawned).toContainEqual(tileCenter(portal));
+			for (const [i, a] of spawned.entries()) {
+				for (const b of spawned.slice(i + 1)) {
+					const apart = angleBetween(angleTo(pos, a), angleTo(pos, b));
+					expect(apart).toBeGreaterThan(CONFIG.wave.swarm.minAngle);
+				}
 			}
-		}
-	});
+		},
+	);
 
 	it("keep the wave going until every runner is gone", () => {
 		const { world } = swarmWorld(3);

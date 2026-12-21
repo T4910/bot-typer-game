@@ -2,7 +2,7 @@ import { CONFIG, type EnemyKind, type Tier } from "../config";
 import { type TileCoord, tileCenter } from "../map";
 import { angleBetween, angleTo, dist, type Vec } from "../vec";
 import { spawnEnemy } from "./enemies";
-import { alivePlayers, type Enemy, emit, type World } from "./state";
+import { alivePlayers, emit, type World } from "./state";
 
 const { wave: WAVE } = CONFIG;
 
@@ -50,7 +50,6 @@ export function rollEnemy(world: World): { kind: EnemyKind; tier: Tier } {
 const distanceToPlayers = (world: World, at: Vec) =>
 	Math.min(...alivePlayers(world).map((p) => dist(p.pos, at)));
 
-/** The nearest portals in spawn range. Word slots stand in where there are none, and small maps use any portal. */
 function entrancesIn(
 	world: World,
 	tiles: readonly TileCoord[],
@@ -90,11 +89,11 @@ function freeOf(world: World, entrances: Vec[]): Vec[] {
 		);
 }
 
-/** The smallest angle, as the player nearest to `entrance` sees it, between it and any of `runners`. */
-function angleFromRunners(
+/** The smallest angle, as the player nearest to `entrance` sees it, between it and any of `others`. */
+function angleFrom(
 	world: World,
+	others: readonly Vec[],
 	entrance: Vec,
-	runners: readonly Enemy[],
 ): number {
 	const [player] = alivePlayers(world).sort(
 		(a, b) => dist(a.pos, entrance) - dist(b.pos, entrance),
@@ -103,24 +102,22 @@ function angleFromRunners(
 	const side = angleTo(player.pos, entrance);
 	return Math.min(
 		Math.PI,
-		...runners.map((r) => angleBetween(side, angleTo(player.pos, r.pos))),
+		...others.map((at) => angleBetween(side, angleTo(player.pos, at))),
 	);
 }
 
-/** Runners close in from several sides, coming out at a word slot where no portal is on a new side. */
-function runnerEntrance(world: World): Vec | null {
+/** A swarm closes in from several sides, coming out at a word slot where no portal is on a new side. */
+function swarmEntrance(world: World): Vec | null {
 	const { sides, minAngle } = WAVE.swarm;
-	const runners = [...world.enemies.values()].filter(
-		(e) => e.kind === "runner",
-	);
+	const used = world.wave.swarmEntrances;
 	const [portal] = freeOf(world, portalsInPlay(world))
-		.map((at) => ({ at, angle: angleFromRunners(world, at, runners) }))
+		.map((at) => ({ at, angle: angleFrom(world, used, at) }))
 		.sort((a, b) => b.angle - a.angle);
-	if (portal && (runners.length >= sides || portal.angle >= minAngle))
+	if (portal && (used.length >= sides || portal.angle >= minAngle))
 		return portal.at;
 	const slots = entrancesIn(world, world.map.slots, WAVE.portalDistance.min);
 	const slot = freeOf(world, slots).find(
-		(at) => angleFromRunners(world, at, runners) >= minAngle,
+		(at) => angleFrom(world, used, at) >= minAngle,
 	);
 	return slot ?? portal?.at ?? null;
 }
@@ -174,18 +171,24 @@ function spawnNext(world: World) {
 	const [portal] = freeOf(world, portalsInPlay(world));
 	if (!portal) return;
 	const { kind, tier } = rollEnemy(world);
-	if (kind === "runner") wave.runnersDue += swarmSize(wave.number);
+	if (kind === "runner") startSwarm(world);
 	else spawnEnemy(world, kind, tier, portal);
 	wave.remaining--;
 	wave.nextSpawnAt = world.time + spawnInterval(wave.number);
 }
 
+export function startSwarm({ wave }: World) {
+	wave.runnersDue += swarmSize(wave.number);
+	wave.swarmEntrances = [];
+}
+
 function spawnRunner(world: World) {
 	const { wave } = world;
 	if (wave.runnersDue === 0 || world.time < wave.nextRunnerAt) return;
-	const entrance = runnerEntrance(world);
+	const entrance = swarmEntrance(world);
 	if (entrance === null) return;
 	spawnEnemy(world, "runner", 1, entrance);
+	wave.swarmEntrances.push(entrance);
 	wave.runnersDue--;
 	wave.nextRunnerAt = world.time + WAVE.swarm.spawnInterval;
 }

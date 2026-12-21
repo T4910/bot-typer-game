@@ -71,6 +71,8 @@ export interface WaveState {
 	/** Runners of a started swarm that have yet to come out of a portal. */
 	runnersDue: number;
 	nextRunnerAt: number;
+	/** Where the latest swarm has come out so far. */
+	swarmEntrances: Vec[];
 	nextWaveAt: number | null;
 }
 
@@ -134,6 +136,7 @@ export function createWorld({ seed, mode, map: custom }: WorldOptions): World {
 			nextSpawnAt: 0,
 			runnersDue: 0,
 			nextRunnerAt: 0,
+			swarmEntrances: [],
 			nextWaveAt: CONFIG.wave.firstWaveDelay,
 		},
 		players: new Map(),

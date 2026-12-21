@@ -10,7 +10,7 @@ const BODY_MIDDLE = 0.22;
 const BODY_WIDTH = 0.42;
 const BEAM_RADIUS = 0.005;
 /** Seconds between flickers, and how long each one lasts. */
-const FLICKER_EVERY = 1.5;
+const FLICKER_EVERY = 3;
 const FLICKER_TIME = 0.3;
 /** How bright the beam stays between flickers, from 0 to 1. */
 const BEAM_REST = 0.12;
@@ -77,12 +77,12 @@ const BODY_FRAGMENT = /* glsl */ `
 		vec3 facing = normalize(vNormalWorld);
 		float shade = 0.42 + 0.14 * facing.y + 0.75 * max(dot(facing, ${SUN}), 0.0);
 		float rim = pow(1.0 - abs(dot(normalize(vNormalView), normalize(vToEye))), 2.0);
-		float scan = 1.0 - mix(0.07, 0.4, uFlicker) * step(0.5, fract(vWorld.y * 26.0 - uTime * 1.6));
+		float scan = 1.0 - mix(0.03, 0.35, uFlicker) * step(0.5, fract(vWorld.y * 26.0 - uTime * 1.6));
 		float burning = (1.0 - smoothstep(0.0, 0.14, left)) * step(0.001, uVanish);
 
-		vec3 color = uGlow ? paint * 2.4 : paint * shade + uColor * (0.04 + rim * 0.12 + uFlicker * 0.12);
+		vec3 color = uGlow ? paint * 2.4 : paint * shade + uColor * (rim * 0.06 + uFlicker * 0.14);
 		color += uColor * burning * 3.0;
-		float alpha = mix(0.9, 0.7, uFlicker) * scan;
+		float alpha = mix(1.0, 0.8, uFlicker) * scan;
 		gl_FragColor = vec4(color, clamp(alpha + burning, 0.0, 1.0));
 		#include <tonemapping_fragment>
 		#include <colorspace_fragment>

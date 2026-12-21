@@ -1,6 +1,6 @@
 # New mechanics — proposal
 
-Built so far: the reserved words and the runner. Numbers are starting points for playtesting. **Open** marks a choice the user has not confirmed.
+Built so far: the reserved words, the runner and the jammer (drawn as a stand-in until its model is approved). Numbers are starting points for playtesting. **Open** marks a choice the user has not confirmed.
 
 ## Names
 
@@ -24,10 +24,10 @@ A **hologram** is a runner drawn as a projection, not a kind of its own.
 
 ## Jammer
 
-- 3 words, speed 1.0. It stops about 4 tiles from you. From wave 5, one alive at a time.
+- 3 words, speed 1.0. It stops about 4 tiles from you. From wave 5, one alive at a time. A place is a jammer 5% of the time in wave 5 and 10% from wave 6.
 - **Zone:** a 5-tile circle on the ground. While you are inside, Space and Ctrl/Alt+Backspace do nothing. Plain Backspace still removes one letter. Leave the circle or kill the jammer to get them back.
 - It has no attack of its own; the zone and the holograms are the threat.
-- **Holograms:** one every 4 s, at most 3 alive. Each has a misspelt word: a real 4–5 letter word with two neighbouring letters swapped (`world` → `wrold`), never a real word itself, and never starting like any other active word.
+- **Holograms:** one every 4 s while you are within 12 tiles, at most 3 alive. They don't count towards the wave or the limit on enemies alive. Each has a misspelt word: a real 4–5 letter word with two neighbouring letters swapped (`world` → `wrold`), never a real word itself, and never starting like any other active word.
 - Typing a hologram's word destroys it, for no score. If one reaches you it vanishes and does no damage. All of a jammer's holograms vanish when it dies.
 - The tell is the spelling first, then the look: see-through, with a thin beam of light back to its jammer.
 

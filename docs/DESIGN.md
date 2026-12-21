@@ -7,6 +7,7 @@ A 3D browser typing-shooter. You control a low-poly robot by typing: floor words
 - The map is a grid. Floor words sit on a sparse subset of grid intersections. Typing a floor word walks your bot there.
 - Enemy robots walk toward you and damage you on contact. Pincer and gun enemies have **3 words** floating above their heads; each completed word fires a visible shot and removes ⅓ of the health. Words can be typed in any order.
 - From wave 3, tiny fast **runners** come in swarms from several sides. Each has one floor-length word, bites once and dies of it.
+- From wave 5, a **jammer** stops a few tiles away and projects a ring in which nothing clears the typed letters all at once. It also sends hologram runners with misspelt words, which can't hurt you and score nothing.
 - Gun enemies keep their distance and shoot. Bullets cannot be typed — you dodge by moving (typing a floor word) or by putting cover between you and them.
 
 ## Typing & targeting
@@ -20,7 +21,7 @@ A 3D browser typing-shooter. You control a low-poly robot by typing: floor words
   - First char matching no word: key ignored, small red flash on your bot, not kept.
   - Target dies or a teammate completes it first: your buffer clears.
 - The locked word grows and is drawn in front of every other label, with a red glow while it has wrong letters.
-- **Keys:** Space clears the buffer and the lock (no word has a space); Backspace deletes one char; Ctrl/Alt+Backspace also clears the buffer; Esc, or the button in the top right, pauses at once and keeps what was typed (in multiplayer it opens a menu with a button that pauses for the whole team); Tab toggles camera. Words are letters only, so digits/F-keys stay free.
+- **Keys:** Space clears the buffer and the lock (no word has a space); Backspace deletes one char; Ctrl/Alt+Backspace also clears the buffer; neither works inside a jammer's ring; Esc, or the button in the top right, pauses at once and keeps what was typed (in multiplayer it opens a menu with a button that pauses for the whole team); Tab toggles camera. Words are letters only, so digits/F-keys stay free.
 - Typing accuracy feeds score (no damage penalty).
 
 ## Word generation
@@ -139,6 +140,7 @@ Tooling: TypeScript strict, Vitest (sim), Biome.
   - Pincer enemy: idle, walk, claw attack, hit, death.
   - Gun enemy: idle, walk, aim/fire, hit, death.
   - Runner: idle, walk, bite, hit, death.
+  - Jammer: idle, walk, hit, death.
 - Each model gets a `/models` review page (orbit controls, clip picker) and needs **your approval** before it goes into the game. Nothing is modelled until the user sends inspiration references.
 
 ## Audio (v1)

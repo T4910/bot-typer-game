@@ -52,7 +52,7 @@ export function App() {
 	const [swarm, setSwarm] = useState(params.get("swarm") ?? "");
 	const [holo, setHolo] = useState(params.get("holo") === "1");
 	const [jammer, setJammer] = useState(params.get("jammer") ?? "");
-	const [zone, setZone] = useState<ZoneLook>(params.get("zone") === "grid" ? "grid" : "sweep");
+	const [zone, setZone] = useState<ZoneLook>(params.get("zone") === "sweep" ? "sweep" : "grid");
 	const [vanishId, setVanishId] = useState(0);
 	const [city, setCity] = useState<CityStats | null>(null);
 	const isKit = model === KIT;

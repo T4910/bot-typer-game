@@ -1,7 +1,7 @@
 import * as THREE from "three";
 
 /** Tiles from the jammer to the edge of its no-reset circle. */
-export const ZONE_RADIUS = 5;
+export const ZONE_RADIUS = 15;
 export type ZoneLook = "sweep" | "grid";
 
 /** Above the city's road paint. */
@@ -38,7 +38,7 @@ const FRAGMENT = /* glsl */ `
 
 		float behind = fract(turn - uTime * 0.16);
 		float sweep = pow(behind, 5.0) * 0.3;
-		float dashes = line(r - radius + 0.32, 0.05) * step(0.4, fract(turn * 48.0 + uTime * 0.6));
+		float dashes = line(r - radius + 0.32, 0.05) * step(0.4, fract(turn * ${(ZONE_RADIUS * 10).toFixed(1)} + uTime * 0.6));
 		float ripple = line(fract(r * 0.5 - uTime * 0.25) - 0.5, 0.012) * 0.28;
 		float sweepLook = 0.13 + sweep + max(dashes * 0.7, ripple);
 

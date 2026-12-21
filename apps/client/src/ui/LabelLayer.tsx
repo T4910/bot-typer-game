@@ -8,6 +8,7 @@ import { useCallback } from "react";
 import { useStore } from "zustand";
 import type { LabelGroup } from "../game/labels";
 import type { GameRuntime } from "../game/runtime";
+import { Cap } from "./KeyCaps";
 
 function WordLabel({
 	word,
@@ -72,7 +73,7 @@ export function LabelLayer({ runtime }: { runtime: GameRuntime }) {
 			{misses > 0 && <div key={misses} className="miss-flash" />}
 			{typing && hasErrors(typing) && (
 				<div className="clear-hint">
-					<kbd>Space</kbd> clears
+					<Cap letter="Space" state="resting" /> clears
 				</div>
 			)}
 			{groups.map((group) => (

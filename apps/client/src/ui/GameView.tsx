@@ -54,7 +54,7 @@ function Run({ runtime }: { runtime: GameRuntime }) {
 		<div className="game">
 			<World runtime={runtime} />
 			<LabelLayer runtime={runtime} />
-			<Hud />
+			<Hud runtime={runtime} />
 			<Banner />
 			{screen === "paused" && <PauseScreen />}
 			{screen === "over" && <Results />}

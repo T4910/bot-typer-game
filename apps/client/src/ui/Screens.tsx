@@ -1,12 +1,13 @@
 import { useApp } from "../game/store";
+import { TypedButton, TypedScreen } from "./TypedScreen";
 
 function SoundToggle() {
 	const muted = useApp((s) => s.muted);
 	const toggleSound = useApp((s) => s.toggleSound);
 	return (
-		<button type="button" aria-pressed={!muted} onClick={toggleSound}>
-			Sound {muted ? "off" : "on"}
-		</button>
+		<TypedButton word={muted ? "unmute" : "mute"} onSelect={toggleSound}>
+			Sound is {muted ? "off" : "on"}
+		</TypedButton>
 	);
 }
 
@@ -14,21 +15,22 @@ export function Menu() {
 	const startSingle = useApp((s) => s.startSingle);
 	const openLobby = useApp((s) => s.openLobby);
 	return (
-		<div className="screen menu">
+		<TypedScreen className="menu">
 			<h1>
 				Bot<span>Typer</span>
 			</h1>
 			<p className="tagline">Type to move. Type to shoot. Don't get clawed.</p>
 			<div className="buttons">
-				<button type="button" onClick={startSingle}>
+				<TypedButton word="single" onSelect={startSingle}>
 					Single player
-				</button>
-				<button type="button" onClick={() => openLobby()}>
+				</TypedButton>
+				<TypedButton word="coop" onSelect={() => openLobby()}>
 					Co-op
-				</button>
+				</TypedButton>
 				<SoundToggle />
 			</div>
 			<ul className="help">
+				<li>Type a button's word to press it, or click it</li>
 				<li>Type a word on the floor to walk there</li>
 				<li>Type an enemy's words to shoot it — three and it's scrap</li>
 				<li>
@@ -38,7 +40,7 @@ export function Menu() {
 					<kbd>Tab</kbd> camera · <kbd>Esc</kbd> pause
 				</li>
 			</ul>
-		</div>
+		</TypedScreen>
 	);
 }
 
@@ -51,27 +53,27 @@ export function PauseScreen() {
 		(s) => s.game?.kind === "coop" && s.pausedBy === null,
 	);
 	return (
-		<div className="screen overlay">
+		<TypedScreen className="overlay">
 			<h2>{isTeamPlaying ? "Menu" : "Paused"}</h2>
 			{isTeamPlaying && <p className="tagline">Your team is still playing.</p>}
 			{pausedBy !== null && (
 				<p className="tagline">{pausedBy} paused the game for everyone.</p>
 			)}
 			<div className="buttons">
-				<button type="button" onClick={resume}>
+				<TypedButton word="resume" onSelect={resume}>
 					{pausedBy === null ? "Resume" : "Resume for everyone"}
-				</button>
+				</TypedButton>
 				{isTeamPlaying && (
-					<button type="button" onClick={pauseTeam}>
+					<TypedButton word="pause" onSelect={pauseTeam}>
 						Pause for everyone
-					</button>
+					</TypedButton>
 				)}
 				<SoundToggle />
-				<button type="button" onClick={quit}>
+				<TypedButton word="quit" onSelect={quit}>
 					Quit to menu
-				</button>
+				</TypedButton>
 			</div>
-		</div>
+		</TypedScreen>
 	);
 }
 
@@ -87,7 +89,7 @@ export function Results() {
 		["Accuracy", `${Math.round(hud.accuracy * 100)}%`],
 	];
 	return (
-		<div className="screen overlay">
+		<TypedScreen className="overlay">
 			<h2>Scrapped</h2>
 			<dl className="results">
 				{stats.map(([name, value]) => (
@@ -98,13 +100,13 @@ export function Results() {
 				))}
 			</dl>
 			<div className="buttons">
-				<button type="button" onClick={playAgain}>
+				<TypedButton word="again" onSelect={playAgain}>
 					Play again
-				</button>
-				<button type="button" onClick={quit}>
+				</TypedButton>
+				<TypedButton word="menu" onSelect={quit}>
 					Menu
-				</button>
+				</TypedButton>
 			</div>
-		</div>
+		</TypedScreen>
 	);
 }

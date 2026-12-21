@@ -5,6 +5,7 @@ import { useApp } from "../game/store";
 import type { RoomRequest } from "../net/connect";
 import { joinCoop } from "../net/joinCoop";
 import { startWakingServer } from "../net/server";
+import { TypedButton, TypedField, TypedScreen } from "./TypedScreen";
 
 export function Lobby() {
 	const connecting = useApp((s) => s.connecting);
@@ -20,61 +21,69 @@ export function Lobby() {
 		saveSetting("name", name);
 		void joinCoop(request, name);
 	};
-	const joinByCode = (event: FormEvent) => {
+	const joinByCode = () => {
+		if (code && !connecting) join({ kind: "code", code });
+	};
+	const submitCode = (event: FormEvent) => {
 		event.preventDefault();
-		if (code) join({ kind: "code", code });
+		joinByCode();
 	};
 
 	return (
-		<div className="screen menu">
+		<TypedScreen className="menu">
 			<h2>Co-op</h2>
 			<div className="lobby">
-				<label>
-					Your name
-					<input
-						value={name}
-						maxLength={16}
-						placeholder="Bot"
-						autoComplete="off"
-						onChange={(e) => setName(e.target.value)}
+				<TypedField
+					word="name"
+					label="Your name"
+					value={name}
+					maxLength={16}
+					placeholder="Bot"
+					leaveOnEnter
+					onValue={setName}
+				/>
+				<div className="buttons">
+					<TypedButton
+						word="quick"
+						disabled={connecting}
+						onSelect={() => join({ kind: "quick" })}
+					>
+						Quick play
+					</TypedButton>
+					<TypedButton
+						word="private"
+						disabled={connecting}
+						onSelect={() => join({ kind: "create" })}
+					>
+						Create a private room
+					</TypedButton>
+				</div>
+				<form onSubmit={submitCode}>
+					<TypedField
+						word="code"
+						label="Room code"
+						className="code"
+						value={codeText}
+						maxLength={8}
+						onValue={setCodeText}
 					/>
-				</label>
-				<button
-					type="button"
-					disabled={connecting}
-					onClick={() => join({ kind: "quick" })}
-				>
-					Quick play
-				</button>
-				<button
-					type="button"
-					disabled={connecting}
-					onClick={() => join({ kind: "create" })}
-				>
-					Create a private room
-				</button>
-				<form onSubmit={joinByCode}>
-					<label>
-						Room code
-						<input
-							className="code"
-							value={codeText}
-							maxLength={8}
-							autoComplete="off"
-							onChange={(e) => setCodeText(e.target.value)}
-						/>
-					</label>
-					<button type="submit" disabled={connecting || !code}>
+					<TypedButton
+						word="join"
+						disabled={connecting || !code}
+						onSelect={joinByCode}
+					>
 						Join
-					</button>
+					</TypedButton>
 				</form>
 				<p className="notice" role="status">
 					{notice ?? (connecting ? "Connecting…" : null)}
 				</p>
-				<button type="button" onClick={quit}>
-					Back
-				</button>
+				<div className="buttons">
+					<TypedButton word="back" onSelect={quit}>
+						Back
+					</TypedButton>
+				</div>
 			</div>
-		</div>
+		</TypedScreen>
 	);
 }

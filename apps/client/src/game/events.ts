@@ -19,6 +19,7 @@ export function settleDying(runtime: GameRuntime) {
 		runtime.dying.delete(id);
 		runtime.wrecks.push({
 			id,
+			kind: dying.kind,
 			at: toScene(dying.pose.x, dying.pose.y),
 			born: runtime.clock,
 		});

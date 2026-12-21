@@ -35,6 +35,7 @@ export interface Burst {
 
 export interface Wreck {
 	readonly id: string;
+	readonly kind: EnemyKind;
 	readonly at: Vector3;
 	readonly born: number;
 }

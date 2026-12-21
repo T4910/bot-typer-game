@@ -142,7 +142,7 @@ describe("applyEvent", () => {
 			from: { x: 0, y: 0 },
 			to: { x: 1, y: 1 },
 		});
-		r.wrecks.push({ id: "e1", at: toScene(1, 1), born: at });
+		r.wrecks.push({ id: "e1", kind: "pincer", at: toScene(1, 1), born: at });
 		r.bursts.push({ at: toScene(1, 1), born: at, color: "red" });
 		r.clock = at + LASER_LIFE + 0.01;
 		expireEffects(r);

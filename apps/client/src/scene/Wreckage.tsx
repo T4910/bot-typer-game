@@ -1,4 +1,10 @@
-import { isWalkable, tileCenter, tileOf, vec } from "@bot-typer/sim";
+import {
+	type EnemyKind,
+	isWalkable,
+	tileCenter,
+	tileOf,
+	vec,
+} from "@bot-typer/sim";
 import { useFrame } from "@react-three/fiber";
 import { CuboidCollider, Physics, RigidBody } from "@react-three/rapier";
 import { Fragment, useMemo, useRef, useState } from "react";
@@ -14,6 +20,24 @@ const BLOCK_HEIGHT = 1.4;
 /** Tiles a piece can fly before it fades. */
 const SCATTER = 4;
 
+interface DebrisLook {
+	readonly scale: number;
+	readonly body: string;
+	readonly dark: string;
+}
+
+const FULL_SIZE: DebrisLook = {
+	scale: 1,
+	body: PALETTE.enemyBody,
+	dark: PALETTE.enemyDark,
+};
+
+const DEBRIS: Record<EnemyKind, DebrisLook> = {
+	pincer: FULL_SIZE,
+	gunner: FULL_SIZE,
+	runner: { scale: 0.5, body: PALETTE.runnerBody, dark: PALETTE.runnerDark },
+};
+
 interface Piece {
 	readonly size: [number, number, number];
 	readonly offset: [number, number, number];
@@ -23,6 +47,7 @@ interface Piece {
 }
 
 function piecesFor(wreck: Wreck): Piece[] {
+	const { scale, body, dark } = DEBRIS[wreck.kind];
 	let seed = [...wreck.id].reduce((h, c) => (h * 31 + c.charCodeAt(0)) | 0, 7);
 	const random = () => {
 		seed = (seed * 1664525 + 1013904223) | 0;
@@ -30,7 +55,7 @@ function piecesFor(wreck: Wreck): Piece[] {
 	};
 	return Array.from({ length: PIECES }, (_, i) => {
 		const angle = (i / PIECES) * Math.PI * 2 + random();
-		const s = 0.1 + random() * 0.18;
+		const s = (0.1 + random() * 0.18) * scale;
 		return {
 			size: [s, s * (0.5 + random()), s],
 			offset: [
@@ -44,12 +69,7 @@ function piecesFor(wreck: Wreck): Piece[] {
 				Math.sin(angle) * (1.5 + random() * 2),
 			],
 			spin: [random() * 10 - 5, random() * 10 - 5, random() * 10 - 5],
-			color:
-				i % 3 === 0
-					? PALETTE.enemyGlow
-					: i % 2
-						? PALETTE.enemyBody
-						: PALETTE.enemyDark,
+			color: i % 3 === 0 ? PALETTE.enemyGlow : i % 2 ? body : dark,
 		};
 	});
 }

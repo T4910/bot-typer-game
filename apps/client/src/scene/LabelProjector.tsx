@@ -66,7 +66,10 @@ export function LabelProjector() {
 			}
 			element.classList.toggle("pinned", pinned);
 			element.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0)`;
-			element.style.zIndex = String(Math.round((1 - projected.z) * 10000));
+			element.style.setProperty(
+				"--depth",
+				String(Math.round((1 - projected.z) * 10000)),
+			);
 		}
 	}, FRAME_ORDER.project);
 

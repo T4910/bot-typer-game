@@ -14,11 +14,12 @@ A 3D browser typing-shooter. You control a low-poly robot by typing: floor words
 - Typing highlights every word matching the current prefix (green typed prefix shown on each candidate).
 - **Lock-on** happens when only one active word still matches the prefix; remaining input goes to that word only.
 - A word fires the moment the typed buffer exactly equals it — no Enter.
-- **Errors:** wrong characters are kept, inserted into the label in **red with an underline** (e.g. target `water`, typed `watttaer` → `wat` green, `ttaer` red/underlined). The word cannot complete until the wrong part is erased with Backspace.
+- **Errors:** wrong characters are kept, inserted into the label in **red with an underline** (e.g. target `water`, typed `watttaer` → `wat` green, `ttaer` red/underlined). The word cannot complete until the wrong part is erased with Backspace, or everything is cleared with Space. A "Space clears" reminder shows while there are wrong letters.
   - Wrong char before lock-on: shown red on all candidates still matching; nothing locks.
   - First char matching no word: key ignored, small red flash on your bot, not kept.
   - Target dies or a teammate completes it first: your buffer clears.
-- **Keys:** Backspace deletes one char; Ctrl/Alt+Backspace clears the buffer; Esc with text clears buffer + lock; Esc with empty buffer opens pause (pauses in single player, menu-only in multiplayer); Tab toggles camera. Words are letters only, so digits/F-keys stay free.
+- The locked word grows and is drawn in front of every other label, with a red glow while it has wrong letters.
+- **Keys:** Space clears the buffer and the lock (no word has a space); Backspace deletes one char; Ctrl/Alt+Backspace also clears the buffer; Esc with text clears buffer + lock; Esc with empty buffer opens pause (pauses in single player, menu-only in multiplayer); Tab toggles camera. Words are letters only, so digits/F-keys stay free.
 - Typing accuracy feeds score (no damage penalty).
 
 ## Word generation

@@ -1,4 +1,9 @@
-import { type ActiveWord, labelView, type TypingState } from "@bot-typer/sim";
+import {
+	type ActiveWord,
+	hasErrors,
+	labelView,
+	type TypingState,
+} from "@bot-typer/sim";
 import { useCallback } from "react";
 import { useStore } from "zustand";
 import type { LabelGroup } from "../game/labels";
@@ -13,9 +18,10 @@ function WordLabel({
 }) {
 	const view = typing ? labelView(typing, word) : null;
 	if (!view?.highlighted) return <span className="word">{word.text}</span>;
-	const locked = typing?.lockedId === word.id;
+	const locked = typing?.lockedId === word.id ? " locked" : "";
+	const mistyped = view.wrong ? " mistyped" : "";
 	return (
-		<span className={`word active${locked ? " locked" : ""}`}>
+		<span className={`word active${locked}${mistyped}`}>
 			<span className="typed">{view.correct}</span>
 			<span className="wrong">{view.wrong}</span>
 			<span className="rest">{view.rest}</span>
@@ -63,6 +69,11 @@ export function LabelLayer({ runtime }: { runtime: GameRuntime }) {
 	return (
 		<div className="labels" aria-hidden>
 			{misses > 0 && <div key={misses} className="miss-flash" />}
+			{typing && hasErrors(typing) && (
+				<div className="clear-hint">
+					<kbd>Space</kbd> clears
+				</div>
+			)}
 			{groups.map((group) => (
 				<Group
 					key={group.key}

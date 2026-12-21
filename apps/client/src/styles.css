@@ -42,6 +42,7 @@ body,
 	position: absolute;
 	left: 0;
 	top: 0;
+	z-index: var(--depth);
 	will-change: transform;
 }
 
@@ -115,6 +116,38 @@ body,
 .word.locked {
 	outline-color: var(--cyan);
 	box-shadow: 0 0 12px rgba(62, 232, 255, 0.6);
+}
+
+.word.mistyped {
+	outline-color: var(--red);
+	box-shadow: 0 0 14px rgba(255, 59, 47, 0.8);
+}
+
+.label:has(.active) {
+	z-index: 100000;
+}
+
+.label:has(.locked) {
+	z-index: 100001;
+}
+
+.label:not(.pinned) .word.locked {
+	position: relative;
+	z-index: 1;
+	transform: scale(1.3);
+}
+
+.clear-hint {
+	position: absolute;
+	left: 50%;
+	bottom: 12%;
+	transform: translateX(-50%);
+	padding: 8px 18px;
+	border-radius: 8px;
+	background: var(--panel);
+	color: var(--sand);
+	font-size: 18px;
+	z-index: 100002;
 }
 
 .word .typed {
@@ -409,7 +442,8 @@ kbd {
 	font-size: 0.9em;
 }
 
-.overlay kbd {
+.overlay kbd,
+.clear-hint kbd {
 	background: rgba(243, 227, 199, 0.2);
 }
 

@@ -32,8 +32,10 @@ export function Menu() {
 				<li>Type a word on the floor to walk there</li>
 				<li>Type an enemy's words to shoot it — three and it's scrap</li>
 				<li>
-					<kbd>Esc</kbd> or <kbd>Ctrl</kbd>+<kbd>Backspace</kbd> clears ·{" "}
-					<kbd>Tab</kbd> camera
+					Mistyped? <kbd>Space</kbd> clears it all
+				</li>
+				<li>
+					<kbd>Tab</kbd> camera · <kbd>Esc</kbd> menu
 				</li>
 			</ul>
 		</div>

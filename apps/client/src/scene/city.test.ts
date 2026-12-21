@@ -5,10 +5,15 @@ import {
 	tileOf,
 	vec,
 } from "@bot-typer/sim";
-import { Vector3 } from "three";
+import { OrthographicCamera, PerspectiveCamera, Vector3 } from "three";
 import { describe, expect, it } from "vitest";
 import { chunkKey, chunksAround, edgeBarriers } from "./chunks";
-import { hidesBot, type Viewpoint } from "./seeThrough";
+import {
+	hidesBot,
+	isOnScreen,
+	type Viewpoint,
+	viewpointOf,
+} from "./seeThrough";
 
 describe("chunksAround", () => {
 	it("surrounds the player, keeping the chunks already drawn", () => {
@@ -69,32 +74,50 @@ describe("hidesBot", () => {
 		top: 12,
 		parts: [],
 	});
-	const iso: Viewpoint = {
-		bot: vec(0, 0),
-		camera: new Vector3(35, 35, 35),
-		parallel: true,
-	};
+	const bot = vec(0, 0);
+	const isoCamera = new OrthographicCamera(-10, 10, 10, -10);
+	isoCamera.position.set(35, 35, 35);
+	isoCamera.lookAt(0, 0, 0);
+	const iso = viewpointOf(isoCamera);
 	const chase: Viewpoint = {
-		bot: vec(0, 0),
 		camera: new Vector3(0, 3.6, 5.5),
-		parallel: false,
+		parallel: null,
 	};
 
 	it("is true for a tower between the bot and the camera", () => {
-		expect(hidesBot(towerAt(6, 6), iso)).toBe(true);
+		expect(hidesBot(towerAt(6, 6), bot, iso)).toBe(true);
 	});
 
 	it("is false for a tower that only hides ground near the bot", () => {
-		expect(hidesBot(towerAt(12, 2), iso)).toBe(false);
-		expect(hidesBot(towerAt(-6, -6), iso)).toBe(false);
+		expect(hidesBot(towerAt(12, 2), bot, iso)).toBe(false);
+		expect(hidesBot(towerAt(-6, -6), bot, iso)).toBe(false);
 	});
 
 	it("is false once the view passes over the roof", () => {
-		expect(hidesBot(towerAt(20, 20), iso)).toBe(false);
+		expect(hidesBot(towerAt(20, 20), bot, iso)).toBe(false);
+	});
+
+	it("follows the view, not the middle of the screen, for bots off to the side", () => {
+		const aside = vec(-9, 9);
+		expect(hidesBot(towerAt(-3, 15), aside, iso)).toBe(true);
+		expect(hidesBot(towerAt(5, 14), aside, iso)).toBe(false);
 	});
 
 	it("is true as soon as the bot's legs would be covered", () => {
-		expect(hidesBot(towerAt(3.5, 5), chase)).toBe(true);
-		expect(hidesBot(towerAt(4, 5), chase)).toBe(false);
+		expect(hidesBot(towerAt(3.5, 5), bot, chase)).toBe(true);
+		expect(hidesBot(towerAt(4, 5), bot, chase)).toBe(false);
+	});
+});
+
+describe("isOnScreen", () => {
+	const camera = new PerspectiveCamera(60, 1, 0.1, 400);
+	camera.position.set(0, 3.6, 5.5);
+	camera.lookAt(0, 0, -3);
+	camera.updateMatrixWorld();
+
+	it("tells bots in view from those beside and behind the camera", () => {
+		expect(isOnScreen(vec(0, 0), camera)).toBe(true);
+		expect(isOnScreen(vec(20, 0), camera)).toBe(false);
+		expect(isOnScreen(vec(0, 20), camera)).toBe(false);
 	});
 });

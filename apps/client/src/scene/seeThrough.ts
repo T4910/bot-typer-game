@@ -1,11 +1,27 @@
 import type { Tower, Vec } from "@bot-typer/sim";
-import type { Vector3 } from "three";
+import { type Camera, OrthographicCamera, Vector3 } from "three";
 
 export interface Viewpoint {
-	readonly bot: Vec;
 	readonly camera: Vector3;
-	/** Whether every line of sight runs the same way, as in an orthographic view. */
-	readonly parallel: boolean;
+	/** The way towards the camera from every spot in an orthographic view; null if lines of sight meet at the camera. */
+	readonly parallel: Vector3 | null;
+}
+
+/** Long enough to leave the city from any spot on the ground. */
+const SIGHT_LENGTH = 100;
+
+export const viewpointOf = (camera: Camera): Viewpoint => ({
+	camera: camera.position,
+	parallel:
+		camera instanceof OrthographicCamera
+			? camera.getWorldDirection(new Vector3()).multiplyScalar(-SIGHT_LENGTH)
+			: null,
+});
+
+/** Needs the camera's matrices to be up to date. */
+export function isOnScreen({ x, y }: Vec, camera: Camera): boolean {
+	const spot = new Vector3(x, 0, y).project(camera);
+	return Math.abs(spot.x) <= 1 && Math.abs(spot.y) <= 1 && spot.z <= 1;
 }
 
 /** A little wider than the bot's legs, so a tower has faded by the time it covers them. */
@@ -40,7 +56,8 @@ function crosses(slabs: readonly Slab[]): boolean {
 /** Whether the tower stands between the camera and any part of the bot. */
 export function hidesBot(
 	{ center, w, h, top }: Tower,
-	{ bot, camera, parallel }: Viewpoint,
+	bot: Vec,
+	{ camera, parallel }: Viewpoint,
 ): boolean {
 	const halfW = w / 2;
 	const halfH = h / 2;
@@ -49,9 +66,9 @@ export function hidesBot(
 		const z = bot.y + dz - center.y;
 		if (Math.abs(x) < halfW && Math.abs(z) < halfH) return false;
 		return crosses([
-			[x, camera.x - bot.x - (parallel ? 0 : dx), -halfW, halfW],
-			[z, camera.z - bot.y - (parallel ? 0 : dz), -halfH, halfH],
-			[0, camera.y, 0, top],
+			[x, parallel?.x ?? camera.x - bot.x - dx, -halfW, halfW],
+			[z, parallel?.z ?? camera.z - bot.y - dz, -halfH, halfH],
+			[0, parallel?.y ?? camera.y, 0, top],
 		]);
 	});
 }

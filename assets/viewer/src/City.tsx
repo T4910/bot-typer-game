@@ -7,6 +7,7 @@ import { Tile } from "../../../packages/sim/src";
 import { CHUNK, type Chunk, cityChunk, hidesBot, type Placement, type Tower } from "./cityLayout";
 import { VANISH_TIME } from "./hologram";
 import { BeamSource, type CamMode, useHologram } from "./Stage";
+import { Zone, type ZoneLook } from "./zone";
 
 const SKY = "#cfd8d9";
 const FOG = "#d3d8d5";
@@ -26,7 +27,8 @@ const ENEMIES: [string, number, number, number][] = [
 ];
 /** `?at=x,z` starts the bot somewhere else. */
 const [START_X = 0.5, START_Z = 0.5] = (new URLSearchParams(location.search).get("at") ?? "").split(",").filter(Boolean).map(Number);
-/** Stands in for the jammer's projector lens. */
+const JAMMER_AT = new THREE.Vector3(START_X - 3.8, 0, START_Z + 1);
+/** The jammer's lens; without a jammer, a small light stands in for it. */
 const BEAM_SOURCE = new THREE.Vector3(START_X - 3.5, 0.9, START_Z + 1);
 const SWARM_SIZE = 4;
 const RUNNER_SPEED = 2.8;
@@ -63,6 +65,9 @@ interface CityProps {
 	swarm: string | null;
 	/** Every other runner is a hologram. */
 	holo: boolean;
+	/** A jammer model to stand near the bot, inside its circle. */
+	jammer: string | null;
+	zone: ZoneLook;
 	/** The arrow keys were used, so auto-walk should stop. */
 	onSteer: () => void;
 	onStats: (s: CityStats) => void;
@@ -218,7 +223,7 @@ class World {
 }
 
 /** Endless city on the real tile rules: walk with the arrow keys, or let the bot walk itself. */
-export function City({ url, seed, cam, bloom, autoWalk, fade, swarm, holo, onSteer, onStats }: CityProps) {
+export function City({ url, seed, cam, bloom, autoWalk, fade, swarm, holo, jammer, zone, onSteer, onStats }: CityProps) {
 	const { scene } = useGLTF(url);
 	const bot = useRobot("player");
 	const world = useMemo(() => new World(seed), [seed]);
@@ -401,7 +406,8 @@ export function City({ url, seed, cam, bloom, autoWalk, fade, swarm, holo, onSte
 				<Enemy key={name} name={name} x={x} z={z} rot={rot} />
 			))}
 			{swarm && Array.from({ length: SWARM_SIZE }, (_, i) => <Runner key={`${swarm}/${i}/${holo}`} name={swarm} index={i} walker={walker} holo={holo && i % 2 === 1} />)}
-			{swarm && holo && <BeamSource at={BEAM_SOURCE} />}
+			{jammer && <Jammer key={jammer} name={jammer} zone={zone} walker={walker} />}
+			{swarm && holo && !jammer && <BeamSource at={BEAM_SOURCE} />}
 			{bloom && (
 				<EffectComposer>
 					<Bloom mipmapBlur luminanceThreshold={1} intensity={0.9} />
@@ -486,6 +492,35 @@ function Enemy({ name, x, z, rot }: { name: string; x: number; z: number; rot: n
 		mixer.update(dt);
 	});
 	return <primitive object={model} position={[x, 0, z]} rotation-y={rot} />;
+}
+
+/** Faces the bot in the middle of its circle, and moves the beam source to its lens. */
+function Jammer({ name, zone, walker }: { name: string; zone: ZoneLook; walker: React.RefObject<{ x: number; z: number }> }) {
+	const { model, mixer, play } = useRobot(name);
+	const lens = useMemo(() => model.getObjectByName("lens"), [model]);
+	const group = useRef<THREE.Group>(null);
+	const circle = useRef<Zone | null>(null);
+	useLayoutEffect(() => {
+		const made = new Zone(zone);
+		circle.current = made;
+		group.current?.add(made.mesh);
+		return () => {
+			circle.current = null;
+			made.dispose();
+		};
+	}, [zone]);
+	useFrame(({ clock }, dt) => {
+		play("idle");
+		mixer.update(dt);
+		model.rotation.y = Math.atan2(walker.current.x - JAMMER_AT.x, walker.current.z - JAMMER_AT.z);
+		lens?.getWorldPosition(BEAM_SOURCE);
+		circle.current?.update(clock.elapsedTime);
+	});
+	return (
+		<group ref={group} position={JAMMER_AT}>
+			<primitive object={model} />
+		</group>
+	);
 }
 
 /** Runs at the bot, bites, dies and comes back from another side. It ignores walls. */

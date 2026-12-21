@@ -67,7 +67,7 @@ SWATCHES = [
     ("leaf", "587f57", False),
     ("stone", "d8d6ce", False),
     ("glass", "526976", False),
-    ("tangerine", "f07a24", False),
+    ("cobalt", "3b86ff", False),
 ]
 GRID = 8
 SW = 8  # px per swatch

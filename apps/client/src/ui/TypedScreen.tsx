@@ -108,18 +108,20 @@ function useTypedWord(word: ScreenWord, run: () => void, disabled = false) {
 	return typedOf(typing, menuWord(word));
 }
 
-export function TypedButton({
-	word,
+interface ChoiceProps {
+	readonly word: ScreenWord;
+	readonly label: string;
+	readonly onSelect: () => void;
+	readonly disabled?: boolean;
+}
+
+function ChoiceButton({
+	label,
 	onSelect,
 	disabled,
+	className,
 	children,
-}: {
-	word: ScreenWord;
-	onSelect: () => void;
-	disabled?: boolean;
-	children: ReactNode;
-}) {
-	const typed = useTypedWord(word, onSelect, disabled);
+}: Omit<ChoiceProps, "word"> & { className: string; children: ReactNode }) {
 	const onClick = (event: MouseEvent<HTMLButtonElement>) => {
 		// A mouse click must not leave focus behind, or Space would press the button again.
 		if (event.detail > 0) event.currentTarget.blur();
@@ -128,13 +130,46 @@ export function TypedButton({
 	return (
 		<button
 			type="button"
-			className="typed-button"
+			className={className}
+			aria-label={label}
 			disabled={disabled}
 			onClick={onClick}
 		>
-			<KeyCaps text={word} typed={typed} size="large" />
-			<span className="caption">{children}</span>
+			{children}
 		</button>
+	);
+}
+
+/** A button lettered in keycaps, with its label below when that says more than the word. */
+export function TypedButton({ word, ...choice }: ChoiceProps) {
+	const typed = useTypedWord(word, choice.onSelect, choice.disabled);
+	return (
+		<ChoiceButton {...choice} className="typed-button">
+			<KeyCaps text={word} typed={typed} size="large" />
+			{choice.label.toLowerCase() !== word && (
+				<span className="caption">{choice.label}</span>
+			)}
+		</ChoiceButton>
+	);
+}
+
+/** A button drawn as a big icon, with its word in plain letters below. */
+export function TypedIconButton({
+	word,
+	icon,
+	...choice
+}: ChoiceProps & { icon: ReactNode }) {
+	const typed = useTypedWord(word, choice.onSelect, choice.disabled);
+	const { correct, wrong } = typed ?? { correct: 0, wrong: "" };
+	return (
+		<ChoiceButton {...choice} className="icon-button">
+			{icon}
+			<span className="icon-word">
+				<span className="icon-right">{word.slice(0, correct)}</span>
+				<span className="icon-wrong">{wrong}</span>
+				{wrong === "" && word.slice(correct)}
+			</span>
+		</ChoiceButton>
 	);
 }
 

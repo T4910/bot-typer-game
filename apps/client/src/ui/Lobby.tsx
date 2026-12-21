@@ -47,16 +47,14 @@ export function Lobby() {
 						word="quick"
 						disabled={connecting}
 						onSelect={() => join({ kind: "quick" })}
-					>
-						Quick play
-					</TypedButton>
+						label="Quick play"
+					/>
 					<TypedButton
 						word="private"
 						disabled={connecting}
 						onSelect={() => join({ kind: "create" })}
-					>
-						Create a private room
-					</TypedButton>
+						label="Create a private room"
+					/>
 				</div>
 				<form onSubmit={submitCode}>
 					<TypedField
@@ -71,17 +69,14 @@ export function Lobby() {
 						word="join"
 						disabled={connecting || !code}
 						onSelect={joinByCode}
-					>
-						Join
-					</TypedButton>
+						label="Join"
+					/>
 				</form>
 				<p className="notice" role="status">
 					{notice ?? (connecting ? "Connecting…" : null)}
 				</p>
 				<div className="buttons">
-					<TypedButton word="back" onSelect={quit}>
-						Back
-					</TypedButton>
+					<TypedButton word="back" onSelect={quit} label="Back" />
 				</div>
 			</div>
 		</TypedScreen>

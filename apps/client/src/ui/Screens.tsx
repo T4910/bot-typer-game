@@ -1,13 +1,17 @@
 import { useApp } from "../game/store";
-import { TypedButton, TypedScreen } from "./TypedScreen";
+import { QuitIcon, SoundIcon } from "./icons";
+import { TypedButton, TypedIconButton, TypedScreen } from "./TypedScreen";
 
 function SoundToggle() {
 	const muted = useApp((s) => s.muted);
 	const toggleSound = useApp((s) => s.toggleSound);
 	return (
-		<TypedButton word={muted ? "unmute" : "mute"} onSelect={toggleSound}>
-			Sound is {muted ? "off" : "on"}
-		</TypedButton>
+		<TypedIconButton
+			word={muted ? "unmute" : "mute"}
+			label={muted ? "Unmute sound" : "Mute sound"}
+			icon={<SoundIcon muted={muted} />}
+			onSelect={toggleSound}
+		/>
 	);
 }
 
@@ -21,12 +25,12 @@ export function Menu() {
 			</h1>
 			<p className="tagline">Type to move. Type to shoot. Don't get clawed.</p>
 			<div className="buttons">
-				<TypedButton word="single" onSelect={startSingle}>
-					Single player
-				</TypedButton>
-				<TypedButton word="coop" onSelect={() => openLobby()}>
-					Co-op
-				</TypedButton>
+				<TypedButton
+					word="single"
+					onSelect={startSingle}
+					label="Single player"
+				/>
+				<TypedButton word="coop" onSelect={() => openLobby()} label="Co-op" />
 				<SoundToggle />
 			</div>
 			<ul className="help">
@@ -59,19 +63,28 @@ export function PauseScreen() {
 			{pausedBy !== null && (
 				<p className="tagline">{pausedBy} paused the game for everyone.</p>
 			)}
-			<div className="buttons">
-				<TypedButton word="resume" onSelect={resume}>
-					{pausedBy === null ? "Resume" : "Resume for everyone"}
-				</TypedButton>
-				{isTeamPlaying && (
-					<TypedButton word="pause" onSelect={pauseTeam}>
-						Pause for everyone
-					</TypedButton>
-				)}
+			<div className="pause-choices">
 				<SoundToggle />
-				<TypedButton word="quit" onSelect={quit}>
-					Quit to menu
-				</TypedButton>
+				<div className="main-choices">
+					<TypedButton
+						word="resume"
+						label={pausedBy === null ? "Resume" : "Resume for everyone"}
+						onSelect={resume}
+					/>
+					{isTeamPlaying && (
+						<TypedButton
+							word="pause"
+							label="Pause for everyone"
+							onSelect={pauseTeam}
+						/>
+					)}
+				</div>
+				<TypedIconButton
+					word="quit"
+					label="Quit to menu"
+					icon={<QuitIcon />}
+					onSelect={quit}
+				/>
 			</div>
 		</TypedScreen>
 	);
@@ -100,12 +113,8 @@ export function Results() {
 				))}
 			</dl>
 			<div className="buttons">
-				<TypedButton word="again" onSelect={playAgain}>
-					Play again
-				</TypedButton>
-				<TypedButton word="menu" onSelect={quit}>
-					Menu
-				</TypedButton>
+				<TypedButton word="again" onSelect={playAgain} label="Play again" />
+				<TypedButton word="menu" onSelect={quit} label="Main menu" />
 			</div>
 		</TypedScreen>
 	);

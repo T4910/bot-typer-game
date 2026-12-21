@@ -11,9 +11,19 @@ const LENGTHS: Record<WordPool, readonly [number, number]> = {
 	revive: [10, 16],
 };
 
+/** Typed as commands during play, so no other word may start like one. */
+export const RESERVED_WORDS: readonly string[] = ["pause", "sticky"];
+
+export const prefixConflict = (a: string, b: string) =>
+	a.startsWith(b) || b.startsWith(a);
+
+const PLAYABLE_WORDS = ALL_WORDS.filter(
+	(w) => !RESERVED_WORDS.some((reserved) => prefixConflict(reserved, w)),
+);
+
 const inLengthRange = (pool: WordPool) => {
 	const [min, max] = LENGTHS[pool];
-	return ALL_WORDS.filter((w) => w.length >= min && w.length <= max);
+	return PLAYABLE_WORDS.filter((w) => w.length >= min && w.length <= max);
 };
 
 const POOLS: Record<WordPool, readonly string[]> = {
@@ -25,9 +35,6 @@ const POOLS: Record<WordPool, readonly string[]> = {
 };
 
 export const poolWords = (pool: WordPool) => POOLS[pool];
-
-export const prefixConflict = (a: string, b: string) =>
-	a.startsWith(b) || b.startsWith(a);
 
 export interface PickOptions {
 	/** Every word the new word must not be a prefix of, or prefixed by. */

@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { createRng } from "./rng";
-import { pickWord, poolWords, prefixConflict, type WordPool } from "./words";
+import {
+	pickWord,
+	poolWords,
+	prefixConflict,
+	RESERVED_WORDS,
+	type WordPool,
+} from "./words";
 
 describe("word pools", () => {
 	it.each<[WordPool, number, number]>([
@@ -16,6 +22,7 @@ describe("word pools", () => {
 			expect(w).toMatch(/^[a-z]+$/);
 			expect(w.length).toBeGreaterThanOrEqual(min);
 			expect(w.length).toBeLessThanOrEqual(max);
+			expect(RESERVED_WORDS.some((r) => prefixConflict(r, w))).toBe(false);
 		}
 	});
 });

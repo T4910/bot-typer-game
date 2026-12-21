@@ -469,6 +469,11 @@ kbd {
 	background: rgba(243, 227, 199, 0.2);
 }
 
+.clear-hint.jammed kbd:first-child {
+	text-decoration: line-through;
+	opacity: 0.6;
+}
+
 .results {
 	display: grid;
 	grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));

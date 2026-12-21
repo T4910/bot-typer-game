@@ -66,14 +66,22 @@ function Group({
 export function LabelLayer({ runtime }: { runtime: GameRuntime }) {
 	const groups = useStore(runtime.labels, (s) => s.groups);
 	const typing = useStore(runtime.labels, (s) => s.typing);
+	const jammed = useStore(runtime.labels, (s) => s.jammed);
 	const misses = useStore(runtime.labels, (s) => s.misses);
 	return (
 		<div className="labels" aria-hidden>
 			{misses > 0 && <div key={misses} className="miss-flash" />}
-			{typing && hasErrors(typing) && (
-				<div className="clear-hint">
-					<kbd>Space</kbd> clears
+			{jammed ? (
+				<div className="clear-hint jammed">
+					<kbd>Space</kbd> jammed · <kbd>Backspace</kbd> still works
 				</div>
+			) : (
+				typing &&
+				hasErrors(typing) && (
+					<div className="clear-hint">
+						<kbd>Space</kbd> clears
+					</div>
+				)
 			)}
 			{groups.map((group) => (
 				<Group

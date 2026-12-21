@@ -66,13 +66,13 @@ const BODY_FRAGMENT = /* glsl */ `
 		vec3 paint = texture2D(uMap, vUv).rgb;
 		float light = dot(paint, vec3(0.3, 0.5, 0.2));
 		float rim = pow(1.0 - abs(dot(normalize(vNormalView), normalize(vToEye))), 1.6);
-		float scan = 0.55 + 0.45 * step(0.42, fract(vWorld.y * 26.0 - uTime * 1.6));
+		float scan = 0.72 + 0.28 * step(0.42, fract(vWorld.y * 26.0 - uTime * 1.6));
 		float flicker = 0.93 + 0.07 * sin(uTime * 41.0) * sin(uTime * 17.0);
 		float burning = 1.0 - smoothstep(0.0, 0.14, left);
 
-		vec3 color = uGlow ? paint * 2.0 : uColor * (0.45 + light * 1.5 + rim * 1.3);
+		vec3 color = uGlow ? paint * 2.0 : mix(paint, uColor * (0.35 + light), 0.3) + uColor * rim * 0.4;
 		color += uColor * burning * step(0.001, uVanish) * 3.0;
-		float alpha = (uGlow ? 0.95 : 0.55 + light * 0.25 + rim * 0.4) * scan * flicker;
+		float alpha = (uGlow ? 0.95 : 0.72 + light * 0.15 + rim * 0.3) * scan * flicker;
 		gl_FragColor = vec4(color, clamp(alpha + burning * step(0.001, uVanish), 0.0, 1.0));
 		#include <tonemapping_fragment>
 		#include <colorspace_fragment>
@@ -156,7 +156,7 @@ export class Hologram {
 			mesh.castShadow = false;
 			mesh.receiveShadow = false;
 		}
-		this.beams = [this.beam(BEAM_AT_LENS, BEAM_AT_BODY, 6, 0.75), this.beam(BEAM_AT_LENS, FAN_AT_BODY, 16, 0.05)];
+		this.beams = [this.beam(BEAM_AT_LENS, BEAM_AT_BODY, 6, 0.3), this.beam(BEAM_AT_LENS, FAN_AT_BODY, 16, 0.02)];
 		this.bits = this.makeBits();
 		this.group.add(...this.beams, this.bits);
 	}

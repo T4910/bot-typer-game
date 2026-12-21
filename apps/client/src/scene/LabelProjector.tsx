@@ -1,6 +1,6 @@
 import { useFrame, useThree } from "@react-three/fiber";
 import { Vector3 } from "three";
-import type { LabelTarget } from "../game/labels";
+import { floorKey, type LabelTarget } from "../game/labels";
 import { FRAME_ORDER, type GameRuntime, useRuntime } from "../game/runtime";
 import { ENEMY_INSET, MATE_INSET, pinToEdge } from "./edge";
 
@@ -21,8 +21,8 @@ function locate(runtime: GameRuntime, target: LabelTarget): Vector3 | null {
 
 /**
  * Moves every DOM label onto its robot or slot after robots and the camera
- * have moved. Robots off screen pin their label to the edge with an arrow; distant
- * floor words fade back but stay typable.
+ * have moved. Off screen, robots and the floor word being typed pin their label to
+ * the edge with an arrow; distant floor words fade back but stay typable.
  */
 export function LabelProjector() {
 	const runtime = useRuntime();
@@ -32,6 +32,8 @@ export function LabelProjector() {
 	useFrame(() => {
 		camera.updateMatrixWorld();
 		const me = runtime.poses.get(runtime.session.playerId);
+		const { lockedId } = runtime.input.typing;
+		const lockedFloor = lockedId && floorKey(lockedId);
 		for (const [key, element] of runtime.labelElements) {
 			const target = runtime.labelTargets.get(key);
 			const at = target ? locate(runtime, target) : null;
@@ -55,7 +57,7 @@ export function LabelProjector() {
 			}
 			const offscreen =
 				behind || x < 0 || y < 0 || x > size.width || y > size.height;
-			const pinned = offscreen && !("tile" in target);
+			const pinned = offscreen && (!("tile" in target) || key === lockedFloor);
 			element.style.visibility = offscreen && !pinned ? "hidden" : "visible";
 			if (pinned) {
 				const inset = key.startsWith("mate:") ? MATE_INSET : ENEMY_INSET;

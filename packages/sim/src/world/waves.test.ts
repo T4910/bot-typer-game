@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { CONFIG } from "../config";
 import { tileCenter } from "../map";
-import { vec } from "../vec";
+import { angleBetween, angleTo, vec } from "../vec";
 import { spawnEnemy } from "./enemies";
 import type { GameEvent } from "./events";
 import { addPlayer } from "./players";
@@ -10,11 +10,14 @@ import { step } from "./step";
 import { arena, DT, player0, run, submit } from "./test-world";
 import { rollEnemy, swarmSize } from "./waves";
 
-function swarmWorld(wave: number) {
-	const portals = [vec(0, 0), vec(39, 0), vec(20, 39)];
+function swarmWorld(
+	wave: number,
+	portals = [vec(0, 0), vec(39, 0), vec(20, 39)],
+) {
 	const map = {
 		...arena(Array.from({ length: 40 }, () => ".".repeat(40))),
 		spawns: [vec(20, 18)],
+		slots: [vec(2, 18), vec(20, 2), vec(37, 18), vec(20, 36)],
 		portals,
 	};
 	const world = createWorld({ seed: 3, mode: "single", map });
@@ -51,6 +54,23 @@ describe("swarms", () => {
 		expect(spawned).toEqual(
 			expect.arrayContaining(portals.map((p) => tileCenter(p))),
 		);
+	});
+
+	it("still come from three sides where there is only one portal", () => {
+		const portal = vec(20, 36);
+		const { world } = swarmWorld(3, [portal]);
+		const { pos } = player0(world);
+		const spawned = run(world, 2 * CONFIG.wave.swarm.spawnInterval + 0.1)
+			.filter((e) => e.type === "enemySpawned")
+			.map((e) => e.pos);
+		expect(spawned).toHaveLength(3);
+		expect(spawned).toContainEqual(tileCenter(portal));
+		for (const [i, a] of spawned.entries()) {
+			for (const b of spawned.slice(i + 1)) {
+				const apart = angleBetween(angleTo(pos, a), angleTo(pos, b));
+				expect(apart).toBeGreaterThan(CONFIG.wave.swarm.minAngle);
+			}
+		}
 	});
 
 	it("keep the wave going until every runner is gone", () => {

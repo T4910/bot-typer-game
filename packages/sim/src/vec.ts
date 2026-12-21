@@ -8,6 +8,10 @@ export const dist = (a: Vec, b: Vec) => Math.hypot(a.x - b.x, a.y - b.y);
 export const angleTo = (from: Vec, to: Vec) =>
 	Math.atan2(to.y - from.y, to.x - from.x);
 
+/** How far apart two headings are, from 0 to π. */
+export const angleBetween = (a: number, b: number) =>
+	Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));
+
 /** Distance from point p to segment ab. */
 export function distToSegment(p: Vec, a: Vec, b: Vec): number {
 	const dx = b.x - a.x;

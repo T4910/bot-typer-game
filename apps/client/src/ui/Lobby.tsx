@@ -4,7 +4,7 @@ import { loadSetting, saveSetting } from "../game/settings";
 import { useApp } from "../game/store";
 import type { RoomRequest } from "../net/connect";
 import { joinCoop } from "../net/joinCoop";
-import { isServerAwake } from "../net/server";
+import { startWakingServer } from "../net/server";
 
 export function Lobby() {
 	const connecting = useApp((s) => s.connecting);
@@ -14,8 +14,7 @@ export function Lobby() {
 	const [codeText, setCodeText] = useState("");
 	const code = parseRoomCode(codeText);
 
-	// Asking wakes a sleeping server while the player is still typing their name.
-	useEffect(() => void isServerAwake(), []);
+	useEffect(startWakingServer, []);
 
 	const join = (request: RoomRequest) => {
 		saveSetting("name", name);

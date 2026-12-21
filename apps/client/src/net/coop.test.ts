@@ -219,6 +219,26 @@ describe("createCoopSession", () => {
 		]);
 	});
 
+	it("hides a sticky word until the server answers with its sentence", () => {
+		const { link } = joined();
+		const session = createCoopSession(link);
+		const offer = { id: "s1", text: "sticky" };
+		const sentence = { id: "s2", text: "go on", timeLeft: 12 };
+		const sticky = { charges: 1, offer, sentence: null };
+		link.receiveUpdate({ snapshot: { ...at(0.1), sticky }, events: [] });
+		session.advance(0.5);
+		expect(session.frame().curr.sticky).toEqual(sticky);
+		session.submit({ wordId: "s1", text: "sticky", typos: 0 });
+		expect(session.frame().curr.sticky.offer).toBeNull();
+		const started = { charges: 0, offer: null, sentence };
+		link.receiveUpdate({
+			snapshot: { ...at(0.6), sticky: started },
+			events: [],
+		});
+		session.advance(0.5);
+		expect(session.frame().curr.sticky).toEqual(started);
+	});
+
 	it("brings back words whose fate was lost with the connection", () => {
 		const { link, start } = joined();
 		const session = createCoopSession(link);

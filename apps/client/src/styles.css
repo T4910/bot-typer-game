@@ -50,6 +50,10 @@ body,
 	z-index: calc(var(--depth) + 50000);
 }
 
+.hushed .label {
+	opacity: 0.3;
+}
+
 .label .stack {
 	display: flex;
 	flex-direction: column;

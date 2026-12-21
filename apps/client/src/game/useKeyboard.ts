@@ -1,9 +1,15 @@
 import { useEffect } from "react";
 import { play } from "../audio/sfx";
 import { signalJam, signalMiss } from "./events";
-import { handleKey } from "./input";
+import { handleKey, type SpaceKey } from "./input";
 import type { GameRuntime } from "./runtime";
 import { useApp } from "./store";
+
+function spaceKey({ labels }: GameRuntime): SpaceKey {
+	const { sticky, jammed } = labels.getState();
+	if (sticky.sentence !== null) return "types";
+	return jammed ? "jammed" : "clears";
+}
 
 /** Routes keystrokes into the typing state while a run is on screen. */
 export function useKeyboard(runtime: GameRuntime) {
@@ -27,7 +33,7 @@ export function useKeyboard(runtime: GameRuntime) {
 				runtime.input,
 				press,
 				runtime.words,
-				runtime.labels.getState().jammed,
+				spaceKey(runtime),
 			);
 			if (!outcome.handled) return;
 			event.preventDefault();

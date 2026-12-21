@@ -1,7 +1,8 @@
+import { STICKY_WORD } from "@bot-typer/sim";
 import { useEffect, useState } from "react";
 import type { CapState, Typed } from "./caps";
 import { Cap } from "./KeyCaps";
-import { STICKY_WORD, StickyPopup, StickySentence } from "./Sticky";
+import { StickyPopup, StickySentence } from "./Sticky";
 
 const STATES: readonly CapState[] = [
 	"resting",

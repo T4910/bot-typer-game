@@ -1,8 +1,7 @@
+import { STICKY_WORD } from "@bot-typer/sim";
 import { type CapView, capViews, type Typed } from "./caps";
 import { HazardPanel } from "./HazardPanel";
 import { Cap, KeyCaps } from "./KeyCaps";
-
-export const STICKY_WORD = "sticky";
 
 function EnterIcon() {
 	return (

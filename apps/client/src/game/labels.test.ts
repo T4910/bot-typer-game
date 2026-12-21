@@ -11,6 +11,7 @@ const player = (id: string, state: "alive" | "downed") => ({
 	moving: false,
 	hp: state === "alive" ? 100 : 0,
 	state,
+	stuck: false,
 	reviveWord:
 		state === "downed" ? { id: `r-${id}`, text: "resuscitation" } : null,
 	score: 0,
@@ -45,6 +46,7 @@ const view = (me: "alive" | "downed"): Snapshot => ({
 	],
 	bullets: [],
 	floor: { version: 1, words: [{ id: "f1", text: "cat", x: 2, y: 2 }] },
+	sticky: { charges: 0, offer: null, sentence: null },
 });
 
 const REACH = CONFIG.player.reviveRange;
@@ -90,6 +92,13 @@ describe("labelGroups", () => {
 			hint: null,
 			words: [{ text: "resuscitation" }],
 		});
+	});
+
+	it("says when a teammate is typing a sticky sentence", () => {
+		const base = view("alive");
+		const ally = { ...player("ally", "alive"), stuck: true };
+		const players = [player("me", "alive"), ally];
+		expect(allyLabel({ ...base, players })?.hint).toBe("typing a way out");
 	});
 
 	it("offers no revive while you are down yourself", () => {

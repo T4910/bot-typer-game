@@ -18,6 +18,7 @@ import {
 	type LabelTarget,
 	labelGroups,
 	publishGroups,
+	publishSticky,
 } from "./labels";
 import type { Frame, GameSession } from "./session";
 import type { AppState } from "./store";
@@ -33,6 +34,12 @@ export interface Burst {
 	readonly at: Vector3;
 	readonly born: number;
 	readonly color: string;
+}
+
+/** A sticky move going off. */
+export interface Blast {
+	readonly at: Vec;
+	readonly born: number;
 }
 
 export interface Wreck {
@@ -81,6 +88,7 @@ export interface GameRuntime {
 	readonly actions: Map<string, Actions>;
 	readonly lasers: Laser[];
 	readonly bursts: Burst[];
+	readonly blasts: Blast[];
 	readonly wrecks: Wreck[];
 	/** Destroyed enemies still playing their death before they become debris. */
 	readonly dying: Map<string, Dying>;
@@ -134,6 +142,7 @@ export function createRuntime(session: GameSession): GameRuntime {
 		actions: new Map(),
 		lasers: [],
 		bursts: [],
+		blasts: [],
 		wrecks: [],
 		dying: new Map(),
 		leaps: new Map(),
@@ -149,6 +158,7 @@ export function refreshLabels(runtime: GameRuntime) {
 	const groups = labelGroups(runtime.views.snapshot, runtime.session.playerId);
 	runtime.labelTargets = new Map(groups.map((g) => [g.key, g.target]));
 	publishGroups(runtime.labels, groups);
+	publishSticky(runtime.labels, runtime.views.snapshot.sticky);
 	const jammed = isJammed(runtime.views.snapshot, runtime.session.playerId);
 	if (jammed !== runtime.labels.getState().jammed)
 		runtime.labels.setState({ jammed });

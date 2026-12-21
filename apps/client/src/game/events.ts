@@ -41,6 +41,7 @@ export function settleDying(runtime: GameRuntime) {
 
 export const LASER_LIFE = 0.14;
 export const BURST_LIFE = 0.35;
+export const BLAST_LIFE = 0.7;
 export const WRECK_LIFE = 5;
 
 /** Drops lasers, bursts and debris that have finished, whether or not anything is drawing them. */
@@ -54,6 +55,7 @@ export function expireEffects(runtime: GameRuntime) {
 	};
 	keep(runtime.lasers, LASER_LIFE);
 	keep(runtime.bursts, BURST_LIFE);
+	keep(runtime.blasts, BLAST_LIFE);
 	keep(runtime.wrecks, WRECK_LIFE);
 }
 
@@ -164,6 +166,19 @@ export function applyEvent(
 		case "playerRevived":
 			play("revive");
 			return event.playerId === me ? { banner: "Revived" } : {};
+		case "stickyStarted":
+			if (event.playerId === me) play("stuck");
+			return {};
+		case "stickyFailed":
+			if (event.playerId !== me) return {};
+			play("miss");
+			return { banner: "Out of time" };
+		case "stickyBlast":
+			runtime.blasts.push({ at: event.pos, born: runtime.clock });
+			if (event.playerId === me)
+				runtime.shakeUntil = runtime.clock + SHAKE_TIME;
+			play("blast");
+			return {};
 		case "waveStarted":
 			play("wave");
 			return { banner: `Wave ${event.wave}` };

@@ -87,15 +87,20 @@ export function LabelLayer({
 	const groups = useStore(runtime.labels, (s) => s.groups);
 	const typing = useStore(runtime.labels, (s) => s.typing);
 	const jammed = useStore(runtime.labels, (s) => s.jammed);
+	const inSentence = useStore(
+		runtime.labels,
+		(s) => s.sticky.sentence !== null,
+	);
 	const jamHits = useStore(runtime.labels, (s) => s.jamHits);
 	const misses = useStore(runtime.labels, (s) => s.misses);
 	return (
-		<div className="labels">
+		<div className={`labels${inSentence ? " hushed" : ""}`}>
 			{children}
 			{misses > 0 && <div key={misses} className="miss-flash" />}
 			{jammed ? (
 				<JamHint hits={jamHits} />
 			) : (
+				!inSentence &&
 				typing &&
 				hasErrors(typing) && (
 					<div className="clear-hint">

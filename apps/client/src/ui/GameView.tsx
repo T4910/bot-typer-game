@@ -12,16 +12,12 @@ import { World } from "../scene/World";
 import { Banner, Hud } from "./Hud";
 import { LabelLayer } from "./LabelLayer";
 import { PauseScreen, Results } from "./Screens";
-import { StickyPopup } from "./Sticky";
+import { StickyEscape, StickyOffer } from "./StickyMove";
 
 const openSession = (game: Game) =>
 	game.kind === "coop"
 		? createCoopSession(game.link)
 		: createLocalSession(game.seed);
-
-const showsStickyPreview =
-	import.meta.env.DEV &&
-	new URLSearchParams(window.location.search).has("sticky");
 
 /** Owns one run's session: created on mount, disposed for good on unmount. */
 export function GameView({ game }: { game: Game }) {
@@ -59,14 +55,9 @@ function Run({ runtime }: { runtime: GameRuntime }) {
 		<div className="game">
 			<World runtime={runtime} />
 			<LabelLayer runtime={runtime}>
-				{showsStickyPreview && (
-					<StickyPopup
-						shown={screen === "playing"}
-						typed={{ correct: 0, wrong: "" }}
-						chargesLeft={1}
-					/>
-				)}
+				<StickyOffer runtime={runtime} />
 			</LabelLayer>
+			<StickyEscape runtime={runtime} />
 			<Hud />
 			<Banner />
 			{screen === "paused" && <PauseScreen />}

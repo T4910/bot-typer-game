@@ -1,4 +1,4 @@
-import { CONFIG, typableWords } from "@bot-typer/sim";
+import { CONFIG, isStandingStill, typableWords } from "@bot-typer/sim";
 import { useFrame } from "@react-three/fiber";
 import { useRef } from "react";
 import { applyEvent, expireEffects, settleDying } from "../game/events";
@@ -41,7 +41,7 @@ export function GameLoop() {
 		const app = useApp.getState();
 		if (isFrozen(runtime.session, app)) return;
 		const seconds = Math.min(delta, MAX_FRAME);
-		runtime.clock += seconds;
+		if (!isStandingStill(runtime.views.snapshot)) runtime.clock += seconds;
 
 		for (const event of runtime.session.advance(seconds)) {
 			const outcome = applyEvent(runtime, event);

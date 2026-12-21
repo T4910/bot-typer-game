@@ -69,13 +69,29 @@ describe("handleKey", () => {
 	it("only erases one letter at a time while jammed", () => {
 		const typed = typeAll(emptyInput(), "cax").input;
 		for (const press of [key(" "), key("Backspace", { ctrl: true })]) {
-			const blocked = handleKey(typed, press, words, true);
+			const blocked = handleKey(typed, press, words, "jammed");
 			expect(blocked).toMatchObject({ jammed: true, handled: true });
 			expect(blocked.input).toBe(typed);
 		}
-		const erased = handleKey(typed, key("Backspace"), words, true);
+		const erased = handleKey(typed, key("Backspace"), words, "jammed");
 		expect(erased.jammed).toBe(false);
 		expect(erased.input.typing.buffer).toBe("ca");
+	});
+
+	it("types spaces and erases one letter at a time in a sentence", () => {
+		const sentence = [{ id: "s", text: "go on" }];
+		let input = emptyInput();
+		const press = (k: string, mods?: Partial<KeyPress>) => {
+			const outcome = handleKey(input, key(k, mods), sentence, "types");
+			input = outcome.input;
+			return outcome;
+		};
+		for (const k of "go  ") press(k);
+		expect(input.typing).toMatchObject({ buffer: "go  ", accepted: 3 });
+		press("Backspace", { ctrl: true });
+		expect(input.typing.buffer).toBe("go ");
+		press("o");
+		expect(press("n").completed?.word.id).toBe("s");
 	});
 
 	it("cycles the camera on Tab and leaves shortcuts to the browser", () => {

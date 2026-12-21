@@ -10,6 +10,8 @@ export type Sound =
 	| "slam"
 	| "open"
 	| "fire"
+	| "stuck"
+	| "blast"
 	| "wave"
 	| "cleared"
 	| "down"
@@ -54,6 +56,14 @@ const TONES: Record<Sound, readonly Tone[]> = {
 	aim: [{ type: "sine", from: 600, to: 1200, duration: 0.9, volume: 0.05 }],
 	fire: [
 		{ type: "sawtooth", from: 500, to: 150, duration: 0.18, volume: 0.06 },
+	],
+	stuck: [
+		{ type: "square", from: 220, to: 160, duration: 0.25, volume: 0.05 },
+		{ type: "sine", from: 500, to: 90, duration: 0.6, volume: 0.12 },
+	],
+	blast: [
+		{ type: "noise", from: 6000, to: 50, duration: 0.9, volume: 0.3 },
+		{ type: "sine", from: 160, to: 30, duration: 0.9, volume: 0.3 },
 	],
 	wave: [
 		{ type: "triangle", from: 440, to: 440, duration: 0.15, volume: 0.08 },

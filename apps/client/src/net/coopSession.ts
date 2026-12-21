@@ -8,24 +8,30 @@ import type { CoopLink } from "./coopLink";
 import { Playback } from "./playback";
 
 /** Every word in the snapshot, whoever it belongs to. */
-const wordIds = ({ floor, enemies, players }: Snapshot) =>
+const wordIds = ({ floor, enemies, players, sticky }: Snapshot) =>
 	new Set([
 		...floor.words.map((w) => w.id),
 		...enemies.flatMap((e) => e.words.map((w) => w.id)),
 		...players.flatMap((p) => (p.reviveWord ? [p.reviveWord.id] : [])),
+		...[sticky.offer, sticky.sentence].flatMap((w) => (w ? [w.id] : [])),
 	]);
 
 function withoutWords(snapshot: Snapshot, hidden: ReadonlySet<string>) {
 	if (hidden.size === 0) return snapshot;
 	const isShown = ({ id }: { id: string }) => !hidden.has(id);
-	const { floor, enemies, players } = snapshot;
+	const orNull = <T extends { id: string }>(word: T | null) =>
+		word && isShown(word) ? word : null;
+	const { floor, enemies, players, sticky } = snapshot;
 	return {
 		...snapshot,
 		floor: { ...floor, words: floor.words.filter(isShown) },
 		enemies: enemies.map((e) => ({ ...e, words: e.words.filter(isShown) })),
-		players: players.map((p) =>
-			p.reviveWord && !isShown(p.reviveWord) ? { ...p, reviveWord: null } : p,
-		),
+		players: players.map((p) => ({ ...p, reviveWord: orNull(p.reviveWord) })),
+		sticky: {
+			...sticky,
+			offer: orNull(sticky.offer),
+			sentence: orNull(sticky.sentence),
+		},
 	};
 }
 

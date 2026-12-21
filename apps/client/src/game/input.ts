@@ -22,6 +22,9 @@ export interface KeyPress {
 	readonly meta: boolean;
 }
 
+/** What Space does: a jammer blocks clearing, and a sentence needs it as a letter. */
+export type SpaceKey = "clears" | "jammed" | "types";
+
 export type InputAction = "pause" | "cycleCamera";
 
 export interface InputResult {
@@ -67,18 +70,20 @@ export function handleKey(
 	input: InputState,
 	press: KeyPress,
 	words: readonly ActiveWord[],
-	isJammed = false,
+	space: SpaceKey = "clears",
 ): InputResult {
 	const { typing } = input;
 	const clear = () =>
-		isJammed
+		space === "jammed"
 			? result(input, { jammed: true })
 			: result({ ...input, typing: clearInput(typing) });
 	if (press.key === "Tab") return result(input, { action: "cycleCamera" });
-	if (press.key === " ") return clear();
+	const typesSentence = space === "types";
+	if (press.key === " " && !typesSentence) return clear();
 	if (press.key === "Escape") return result(input, { action: "pause" });
 	if (press.key === "Backspace") {
-		if (press.ctrl || press.alt || press.meta) return clear();
+		const all = press.ctrl || press.alt || press.meta;
+		if (all && !typesSentence) return clear();
 		return result({ ...input, typing: pressBackspace(typing, words) });
 	}
 	if (press.key.length !== 1 || press.ctrl || press.meta || press.alt) {

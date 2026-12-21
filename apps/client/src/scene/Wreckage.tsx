@@ -1,5 +1,6 @@
 import {
 	type EnemyKind,
+	isStandingStill,
 	isWalkable,
 	tileCenter,
 	tileOf,
@@ -9,6 +10,7 @@ import { useFrame } from "@react-three/fiber";
 import { CuboidCollider, Physics, RigidBody } from "@react-three/rapier";
 import { Fragment, useMemo, useRef, useState } from "react";
 import type { Mesh, Vector3 } from "three";
+import { useStore } from "zustand";
 import { WRECK_LIFE } from "../game/events";
 import { FRAME_ORDER, isFrozen, useRuntime, type Wreck } from "../game/runtime";
 import { useApp } from "../game/store";
@@ -153,7 +155,10 @@ function Surroundings({ at }: { at: Vector3 }) {
 /** Cosmetic only: debris never affects the simulation. */
 export function Wreckage() {
 	const runtime = useRuntime();
-	const paused = useApp((s) => isFrozen(runtime.session, s));
+	const frozen = useApp((s) => isFrozen(runtime.session, s));
+	const still = useStore(runtime.labels, () =>
+		isStandingStill(runtime.views.snapshot),
+	);
 	const [wrecks, setWrecks] = useState<readonly Wreck[]>([]);
 	const seen = useRef({ count: 0, last: "" });
 	useFrame(() => {
@@ -165,7 +170,7 @@ export function Wreckage() {
 		setWrecks(live.slice());
 	}, FRAME_ORDER.effects);
 	return (
-		<Physics gravity={[0, -12, 0]} paused={paused}>
+		<Physics gravity={[0, -12, 0]} paused={frozen || still}>
 			{wrecks.map((wreck) => (
 				<Fragment key={wreck.id}>
 					<Surroundings at={wreck.at} />

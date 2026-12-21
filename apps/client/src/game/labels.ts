@@ -3,6 +3,7 @@ import {
 	inReviveRange,
 	type PlayerView,
 	type Snapshot,
+	type StickyView,
 	type Tier,
 	type TypingState,
 	type Vec,
@@ -28,6 +29,11 @@ export const floorKey = (wordId: string) => `floor:${wordId}`;
 export const enemyKey = (enemyId: string) => `enemy:${enemyId}`;
 export const mateKey = (playerId: string) => `mate:${playerId}`;
 
+function mateHint({ stuck }: PlayerView, isTooFar: boolean): string | null {
+	if (stuck) return "typing a way out";
+	return isTooFar ? "come closer to revive" : null;
+}
+
 /** Floor words are each their own group, an enemy's words stack above it, and a teammate has a name plus a revive word once you are close enough to type it. */
 export function labelGroups(view: Snapshot, viewerId: string): LabelGroup[] {
 	const me = view.players.find((p) => p.id === viewerId);
@@ -38,7 +44,7 @@ export function labelGroups(view: Snapshot, viewerId: string): LabelGroup[] {
 			key: mateKey(p.id),
 			kind: "mate",
 			title: p.name,
-			hint: canHelp && !inRange ? "come closer to revive" : null,
+			hint: mateHint(p, canHelp && !inRange),
 			words: p.reviveWord && inRange ? [p.reviveWord] : [],
 			tier: null,
 			target: { robotId: p.id },
@@ -82,6 +88,7 @@ export interface LabelState {
 	/** Times the player tried to clear the letters while jammed. */
 	readonly jamHits: number;
 	readonly misses: number;
+	readonly sticky: StickyView;
 }
 
 export type LabelStore = StoreApi<LabelState>;
@@ -95,7 +102,18 @@ export const createLabelStore = (): LabelStore =>
 		jammed: false,
 		jamHits: 0,
 		misses: 0,
+		sticky: { charges: 0, offer: null, sentence: null },
 	}));
+
+const sameSticky = (a: StickyView, b: StickyView) =>
+	a.charges === b.charges &&
+	a.offer?.id === b.offer?.id &&
+	a.sentence?.id === b.sentence?.id &&
+	a.sentence?.timeLeft === b.sentence?.timeLeft;
+
+export function publishSticky(store: LabelStore, sticky: StickyView) {
+	if (!sameSticky(sticky, store.getState().sticky)) store.setState({ sticky });
+}
 
 export function publishGroups(
 	store: LabelStore,

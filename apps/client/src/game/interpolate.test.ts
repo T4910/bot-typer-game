@@ -11,6 +11,7 @@ const view = (players: Snapshot["players"]): Snapshot => ({
 	enemies: [],
 	bullets: [],
 	floor: { version: 0, words: [] },
+	sticky: { charges: 0, offer: null, sentence: null },
 });
 
 const player = (id: string, x: number, facing: number) => ({
@@ -22,6 +23,7 @@ const player = (id: string, x: number, facing: number) => ({
 	moving: false,
 	hp: 100,
 	state: "alive" as const,
+	stuck: false,
 	reviveWord: null,
 	score: 0,
 	kills: 0,

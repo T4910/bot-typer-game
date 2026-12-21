@@ -6,7 +6,7 @@ A 3D browser typing-shooter. You control a low-poly robot by typing: floor words
 
 - The map is a grid. Floor words sit on a sparse subset of grid intersections. Typing a floor word walks your bot there.
 - Enemy robots walk toward you and damage you on contact. Pincer and gun enemies have **3 words** floating above their heads; each completed word fires a visible shot and removes ⅓ of the health. Words can be typed in any order.
-- From wave 3, tiny fast **runners** come in swarms from several sides. Each has one floor-length word, and wears out after four bites.
+- From wave 3, tiny fast **runners** come in swarms from several sides. Each has one floor-length word, and wears out after one to four bites, usually one.
 - From wave 3, a **jammer** stops a few tiles away and projects a ring in which nothing clears the typed letters all at once. It also sends hologram runners with misspelt words, which can't hurt you and score nothing.
 - In wave 7 and every third wave after it, a **titan** comes last: 5 long words, a gun from afar and a body slam up close. When it dies it breaks open and lets out four pincers and a gunner.
 - From wave 4, a hurt and surrounded player can type `sticky`, then a sentence, to destroy every enemy around them. A few charges come with each wave.
@@ -65,7 +65,7 @@ A 3D browser typing-shooter. You control a low-poly robot by typing: floor words
 - **Single player is endless.** The sim holds a 3×3-block window that moves with the bot. Coordinates stay global; only the window changes.
 - **Co-op is bounded.** It is a fixed 2×2-block square (64×64 cells) of the same city, closed off by barriers just outside its edge. The city carries on past them as scenery, without portals or word markers.
 - Floor words sit on about one cell in every 4×4. A player has words on the slots within 14 cells, and keeps a word until it is 17 cells behind. In the endless city at least 4 words are within an 8-cell walk of any floor cell, in different directions; near the edge of the co-op map there can be as few as 1.
-- Enemies come out of one of the 3 nearest portals that are 9 to 30 cells away. An enemy more than 31 cells from every player goes back into the wave and comes out of a nearer portal, as the same kind and tier, before any new enemy.
+- Enemies come out of one of the 3 nearest portals that are 9 to 30 cells away. An enemy more than 31 cells from every player goes back into the wave and comes out of a nearer portal, as the same kind and tier, before any new enemy. 40% of jammers and titans keep following until every player is 60 cells away. A player within 4 cells of a portal may draw the wave's next enemy out of it early, about once every two seconds, and a waiting titan comes first.
 
 ## Camera
 

@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { emptyInput, handleKey, type InputState, type KeyPress } from "./input";
+import {
+	emptyInput,
+	handleKey,
+	type InputState,
+	type KeyPress,
+	syncInput,
+} from "./input";
 
 const words = [
 	{ id: "a", text: "cat" },
@@ -74,5 +80,33 @@ describe("handleKey", () => {
 			handleKey(emptyInput(), key("r", { meta: true }), words).handled,
 		).toBe(false);
 		expect(handleKey(emptyInput(), key("Shift"), words).handled).toBe(false);
+	});
+
+	it("pauses when pause is typed, and leaves its typos for the next word", () => {
+		const paused = typeAll(emptyInput(), "pax<use");
+		expect(paused.action).toBe("pause");
+		expect(paused.completed).toBeNull();
+		expect(paused.input.typing.buffer).toBe("");
+		expect(typeAll(paused.input, "cat").completed?.typos).toBe(1);
+	});
+
+	it("keeps a half-typed pause when the words around it change", () => {
+		const typed = typeAll(emptyInput(), "pau").input;
+		expect(syncInput(typed, [{ id: "c", text: "tree" }])).toBe(typed);
+	});
+
+	it("types a word in the world rather than a command it clashes with", () => {
+		const clashing = [{ id: "p", text: "paused" }];
+		let last = handleKey(emptyInput(), key("p"), clashing);
+		for (const k of "aused") last = handleKey(last.input, key(k), clashing);
+		expect(last.action).toBeNull();
+		expect(last.completed?.word.id).toBe("p");
+	});
+
+	it("only listens for commands while the world has nothing to type", () => {
+		const ignored = handleKey(emptyInput(), key("x"), []);
+		expect(ignored.typingEvents).toEqual([]);
+		expect(ignored.input.typing.typos).toBe(0);
+		expect(handleKey(emptyInput(), key("p"), []).input.typing.buffer).toBe("p");
 	});
 });

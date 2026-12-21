@@ -9,6 +9,7 @@ import { useApp } from "./store";
 export function useKeyboard(runtime: GameRuntime) {
 	useEffect(() => {
 		const onKey = (event: KeyboardEvent) => {
+			if (event.defaultPrevented) return;
 			const app = useApp.getState();
 			if (app.screen === "paused" && event.key === "Escape") {
 				event.preventDefault();

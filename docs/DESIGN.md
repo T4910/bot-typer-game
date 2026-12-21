@@ -86,7 +86,7 @@ A 3D browser typing-shooter. You control a low-poly robot by typing: floor words
 - **Enemy words are shared**; first player to complete gets the kill.
 - Enemies target the nearest living player. Enemy count scales with player count.
 - Each teammate's name floats over them, and an arrow at the edge of the screen points to them when they're out of view.
-- At 0 HP you're **downed**: a teammate who comes within 5.5 tiles sees a revive word (10+ letters) over you and types it to revive. Further away they are asked to come closer. There is always a floor word close enough to stand on. Game over when everyone is down.
+- At 0 HP you're **downed**: a teammate who comes close enough (`CONFIG.player.reviveRange`) sees a revive word (10+ letters) over you and types it to revive. Further away they are asked to come closer. The range is wide enough to reach you from a floor word wherever you fall, counting the one you may be lying on. Game over when everyone is down.
 - Drop-in: a room starts playing as soon as it exists, and others can join mid-run. After a game over anyone can start the next run, and so does anyone who joins.
 - If your connection drops, the game reconnects by itself and your place is kept for 30 s. The game waits while nobody in the room is connected.
 - PvP: possible later; keep the protocol general.

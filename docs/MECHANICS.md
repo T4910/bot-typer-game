@@ -36,7 +36,7 @@ A **hologram** is a runner drawn as a projection, not a kind of its own.
 - 5 long words (tier 3), speed 0.8. It takes the last place in wave 7 and every third wave after that. Shots don't push it back.
 - **Far from you (3–9 tiles)** it uses only its gun: 1 s of aiming, then a bullet for 15, about every 3.5 s. It keeps walking all the while.
 - **Near you** it only slams its body on the ground: a ring 3 tiles from its middle fills for 0.8 s, then everyone still inside takes 25. It needs another second to get up. Finishing a word interrupts the slam, as with any enemy.
-- It is 3 tiles wide. It steps over cars and planters but needs a gap that wide between buildings, so a narrow alley keeps it out; its gun still reaches in.
+- It is 3 tiles wide. It steps over cars and planters but needs a gap that wide between buildings, so a narrow alley keeps it out; its gun still reaches whoever is 3 tiles or more away.
 - **Death:** it falls, lies still, and opens 1.55 s after the last word. 4 pincers and 1 gunner jump out around it, all tier 1 and stunned for 1.5 s so you can react.
 - The wave is not cleared until those five are dead. They ignore the limit on enemies alive.
 - If you outrun it, it comes back later from a nearer portal with all its words.

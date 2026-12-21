@@ -23,6 +23,14 @@ const ENEMIES: [string, number, number, number][] = [
 	["enemy_pincer", 3.5, -4.5, -0.6],
 	["enemy_gun", -4.5, -5.5, 0.6],
 ];
+const SWARM_SIZE = 4;
+const RUNNER_SPEED = 2.8;
+const RUNNER_START = 8;
+const RUNNER_GAP = 2;
+const BITE_RANGE = 0.8;
+/** Seconds from the start of a bite until the runner dies, then until it comes back. */
+const BITE_TIME = 0.2;
+const RETURN_TIME = 1.4;
 /** `?at=x,z` starts the bot somewhere else. */
 const [START_X = 0.5, START_Z = 0.5] = (new URLSearchParams(location.search).get("at") ?? "").split(",").filter(Boolean).map(Number);
 const KEYS: Record<string, [number, number]> = {
@@ -48,6 +56,8 @@ interface CityProps {
 	autoWalk: boolean;
 	/** Opacity of a tower while the bot is behind it. */
 	fade: number;
+	/** A runner model to send at the bot from every side. */
+	swarm: string | null;
 	/** The arrow keys were used, so auto-walk should stop. */
 	onSteer: () => void;
 	onStats: (s: CityStats) => void;
@@ -203,7 +213,7 @@ class World {
 }
 
 /** Endless city on the real tile rules: walk with the arrow keys, or let the bot walk itself. */
-export function City({ url, seed, cam, bloom, autoWalk, fade, onSteer, onStats }: CityProps) {
+export function City({ url, seed, cam, bloom, autoWalk, fade, swarm, onSteer, onStats }: CityProps) {
 	const { scene } = useGLTF(url);
 	const bot = useRobot("player");
 	const world = useMemo(() => new World(seed), [seed]);
@@ -385,6 +395,7 @@ export function City({ url, seed, cam, bloom, autoWalk, fade, onSteer, onStats }
 			{ENEMIES.map(([name, x, z, rot]) => (
 				<Enemy key={name} name={name} x={x} z={z} rot={rot} />
 			))}
+			{swarm && Array.from({ length: SWARM_SIZE }, (_, i) => <Runner key={`${swarm}/${i}`} name={swarm} index={i} walker={walker} />)}
 			{bloom && (
 				<EffectComposer>
 					<Bloom mipmapBlur luminanceThreshold={1} intensity={0.9} />
@@ -448,11 +459,14 @@ function useRobot(name: string) {
 		});
 		const mixer = new THREE.AnimationMixer(model);
 		let current: THREE.AnimationAction | null = null;
-		const play = (clip: string) => {
+		const play = (clip: string, once = false) => {
 			const next = mixer.clipAction(animations.find((a) => a.name === clip) as THREE.AnimationClip);
 			if (next === current) return;
-			next.reset().fadeIn(0.15).play();
-			current?.fadeOut(0.15);
+			const fade = once ? 0.03 : 0.15;
+			next.setLoop(once ? THREE.LoopOnce : THREE.LoopRepeat, Number.POSITIVE_INFINITY);
+			next.clampWhenFinished = once;
+			next.reset().fadeIn(fade).play();
+			current?.fadeOut(fade);
 			current = next;
 		};
 		return { model, mixer, play };
@@ -466,6 +480,42 @@ function Enemy({ name, x, z, rot }: { name: string; x: number; z: number; rot: n
 		mixer.update(dt);
 	});
 	return <primitive object={model} position={[x, 0, z]} rotation-y={rot} />;
+}
+
+/** Runs at the bot, bites, dies and comes back from another side. It ignores walls. */
+function Runner({ name, index, walker }: { name: string; index: number; walker: React.RefObject<{ x: number; z: number }> }) {
+	const { model, mixer, play } = useRobot(name);
+	const state = useRef({ angle: (index / SWARM_SIZE) * Math.PI * 2 + 0.4, bitAt: 0, placed: false });
+	useFrame(({ clock }, frameTime) => {
+		const dt = Math.min(frameTime, 0.1);
+		const s = state.current;
+		const bot = walker.current;
+		const start = (distance: number) => {
+			model.position.set(bot.x + Math.sin(s.angle) * distance, 0, bot.z + Math.cos(s.angle) * distance);
+			s.bitAt = 0;
+			s.placed = true;
+		};
+		if (!s.placed) start(RUNNER_START + index * RUNNER_GAP);
+		const dx = bot.x - model.position.x;
+		const dz = bot.z - model.position.z;
+		const gap = Math.hypot(dx, dz);
+		if (s.bitAt > 0) {
+			const age = clock.elapsedTime - s.bitAt;
+			play(age < BITE_TIME ? "attack" : "death", true);
+			if (age > RETURN_TIME) {
+				s.angle += 2.1;
+				start(RUNNER_START);
+			}
+		} else if (gap < BITE_RANGE) s.bitAt = clock.elapsedTime;
+		else {
+			play("walk");
+			model.rotation.y = Math.atan2(dx, dz);
+			model.position.x += (dx / gap) * RUNNER_SPEED * dt;
+			model.position.z += (dz / gap) * RUNNER_SPEED * dt;
+		}
+		mixer.update(dt);
+	});
+	return <primitive object={model} />;
 }
 
 /** The client's camera angles, following the bot. Orbit is a wide overview. */

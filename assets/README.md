@@ -31,6 +31,8 @@ The viewer has:
 - triangle count and size readouts
 - for `env/city_kit`: a piece picker, and the endless city with a walking bot (arrow keys or auto-walk, city seed and faded-building opacity sliders, `&at=x,z` to start elsewhere)
 
+Candidates the user hasn't picked yet go in `models/review/`, where the viewer lists them but the client and its tests ignore them. `&swarm=review/<model>` sends four of a runner at the bot in the endless city; `&walk=0` keeps the bot still so they catch it.
+
 Rebuilding a `.glb` reloads the page. You can share URL state, e.g. `?model=player&clip=walk&cam=iso&aim=1&markers=1`.
 
 Stills without a browser:

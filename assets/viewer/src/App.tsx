@@ -48,6 +48,7 @@ export function App() {
 	const [seed, setSeed] = useState(Number(params.get("seed")) || 1);
 	const [autoWalk, setAutoWalk] = useState(params.get("walk") !== "0");
 	const [fade, setFade] = useState(Number(params.get("fade")) || GHOST_OPACITY);
+	const [swarm, setSwarm] = useState(params.get("swarm") ?? "");
 	const [city, setCity] = useState<CityStats | null>(null);
 	const isKit = model === KIT;
 	const isScene = isKit && piece === SCENE;
@@ -72,6 +73,7 @@ export function App() {
 			q.set("seed", String(seed));
 			if (!autoWalk) q.set("walk", "0");
 			if (fade !== GHOST_OPACITY) q.set("fade", String(fade));
+			if (swarm) q.set("swarm", swarm);
 			const at = params.get("at");
 			if (at) q.set("at", at);
 		}
@@ -80,7 +82,7 @@ export function App() {
 		if (aimTest) q.set("aim", "1");
 		if (markers) q.set("markers", "1");
 		history.replaceState(null, "", `?${q}`);
-	}, [model, clip, cam, aimTest, markers, isKit, isScene, piece, seed, autoWalk, fade]);
+	}, [model, clip, cam, aimTest, markers, isKit, isScene, piece, seed, autoWalk, fade, swarm]);
 
 	useEffect(() => {
 		if (!isKit || !url) return;
@@ -158,6 +160,14 @@ export function App() {
 								<label>
 									<input type="checkbox" checked={autoWalk} onChange={(e) => setAutoWalk(e.target.checked)} /> walk along the roads
 								</label>
+								<select value={swarm} onChange={(e) => setSwarm(e.target.value)}>
+									<option value="">no swarm</option>
+									{models.filter((m) => m.name.includes("enemy_runner")).map((m) => (
+										<option key={m.name} value={m.name}>
+											swarm: {m.name}
+										</option>
+									))}
+								</select>
 								<p className="dim">Or steer with the arrow keys. New blocks appear as the bot moves.</p>
 							</>
 						)}
@@ -259,7 +269,7 @@ export function App() {
 					<Canvas shadows dpr={[1, 2]}>
 						<Suspense fallback={null}>
 							{isScene ? (
-								<City url={url} seed={seed} cam={cam} bloom={bloom} autoWalk={autoWalk} fade={fade} onSteer={onSteer} onStats={setCity} />
+								<City url={url} seed={seed} cam={cam} bloom={bloom} autoWalk={autoWalk} fade={fade} swarm={swarm || null} onSteer={onSteer} onStats={setCity} />
 							) : (
 							<Stage
 								key={`${url}/${piece}`}

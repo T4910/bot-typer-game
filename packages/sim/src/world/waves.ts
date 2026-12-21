@@ -128,13 +128,14 @@ function jammerRim(world: World): Vec | null {
 	const { share, band, playerGap } = WAVE.swarm.rim;
 	if (!jammer || world.rng.next() >= share) return null;
 	const { zone } = CONFIG.enemy.jammer;
+	const inReach = (at: Vec) => {
+		const away = distanceToPlayers(world, at);
+		return away >= playerGap && away <= WAVE.portalDistance.max;
+	};
 	const spots = [...world.map.slots, ...world.map.portals]
 		.map(tileCenter)
 		.filter(
-			(at) =>
-				Math.abs(dist(at, jammer.pos) - zone) <= band &&
-				distanceToPlayers(world, at) >= playerGap &&
-				distanceToPlayers(world, at) <= WAVE.portalDistance.max,
+			(at) => Math.abs(dist(at, jammer.pos) - zone) <= band && inReach(at),
 		);
 	return freeOf(world, spots)[0] ?? null;
 }

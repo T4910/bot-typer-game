@@ -151,6 +151,40 @@ describe("exploding runners", () => {
 		expect(player.kills).toBe(2);
 	});
 
+	it("take two words off an enemy caught by two of them", () => {
+		const { world, runner, pincer, other } = crowd();
+		other.pos = vec(7.5, 6.5);
+		submit(world, "p", runner.words[0]);
+		expect(world.enemies.has(other.id)).toBe(false);
+		expect(pincer.words).toHaveLength(CONFIG.enemy.pincer.words - 2);
+	});
+
+	it("destroy holograms beside them, and score nothing when worn out", () => {
+		const wornOutBlast = (seed: number) => {
+			const world = createWorld({ seed, mode: "single", map: arena() });
+			world.wave.nextWaveAt = Number.POSITIVE_INFINITY;
+			const player = addPlayer(world, "p", "P");
+			const runner = spawnEnemy(world, "runner", 1, vec(6.4, 5.5));
+			runner.bitesLeft = 1;
+			const pincer = spawnEnemy(world, "pincer", 1, vec(7.4, 5.5));
+			pincer.words = pincer.words.slice(0, 1);
+			const hologram = spawnEnemy(world, "runner", 1, vec(6.4, 6.5), {
+				projectedBy: "e0",
+			});
+			for (const e of [pincer, hologram]) e.stunnedUntil = Infinity;
+			while (world.enemies.has(runner.id)) step(world, DT);
+			return { world, player, pincer, hologram };
+		};
+		const blasts = Array.from({ length: 20 }, (_, seed) =>
+			wornOutBlast(seed),
+		).filter(({ world, pincer }) => !world.enemies.has(pincer.id));
+		expect(blasts.length).toBeGreaterThan(0);
+		for (const { world, player, hologram } of blasts) {
+			expect(world.enemies.has(hologram.id)).toBe(false);
+			expect(player).toMatchObject({ kills: 0, score: 0 });
+		}
+	});
+
 	it("only hurt players when they wear out, and not every time", () => {
 		const outcomes = Array.from({ length: 200 }, (_, seed) => {
 			const world = createWorld({ seed, mode: "single", map: arena() });

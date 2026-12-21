@@ -32,7 +32,7 @@ export const CONFIG = {
 		recallDistance: 27,
 		/** Some of these keep coming however far the players run, until they are this far away. */
 		followers: { kinds: ["jammer", "titan"], share: 0.4, recallDistance: 60 },
-		chaseWalk: 64,
+		chaseWalk: 45,
 		pincer: {
 			words: 3,
 			knockback: 0.4,

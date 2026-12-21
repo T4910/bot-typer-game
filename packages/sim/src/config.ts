@@ -38,6 +38,8 @@ export const CONFIG = {
 			after: 1.5,
 			/** Players' way is judged this many waypoints along their route, so a nudge doesn't swing it. */
 			headingSteps: 4,
+			/** A runner is sent after the players for each enemy of a trail moved ahead, up to this many each wave. */
+			runnersPerWave: 6,
 		},
 		/** Some of these keep coming for as long as they can find a way to the players. */
 		followers: { kinds: ["jammer", "titan"], share: 0.4 },
@@ -162,8 +164,8 @@ export const CONFIG = {
 			/** While a jammer is about, the share of runners that come in at the edge of its zone instead. */
 			rim: { share: 0.5, band: 2, playerGap: 6 },
 		},
-		titan: { fromWave: 7, every: 3, clearance: 2.2 },
-		jammerShare: { fromWave: 3, perWave: 0.05, max: 0.1 },
+		titan: { fromWave: 5, every: 2, clearance: 2.2 },
+		jammerShare: { fromWave: 3, perWave: 0.08, max: 0.2 },
 		tier2: { fromWave: 3, perWave: 0.15, max: 0.6 },
 		tier3: { fromWave: 5, perWave: 0.06, max: 0.3 },
 		portalClearance: 0.9,

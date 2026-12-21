@@ -47,12 +47,11 @@ describe("handleKey", () => {
 		expect(typeAll(cleared.input, "dog").completed?.word.id).toBe("b");
 	});
 
-	it("clears typed input on Escape, and pauses when nothing is typed", () => {
+	it("pauses on Escape at once, keeping what was typed", () => {
 		const typed = typeAll(emptyInput(), "ca").input;
-		const cleared = handleKey(typed, key("Escape"), words);
-		expect(cleared.input.typing.buffer).toBe("");
-		expect(cleared.action).toBeNull();
-		expect(handleKey(cleared.input, key("Escape"), words).action).toBe("pause");
+		const paused = handleKey(typed, key("Escape"), words);
+		expect(paused.action).toBe("pause");
+		expect(paused.input.typing.buffer).toBe("ca");
 	});
 
 	it("clears everything on Ctrl or Alt + Backspace", () => {

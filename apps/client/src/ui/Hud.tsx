@@ -17,6 +17,18 @@ function TeammateRow({ name, health, downed }: Teammate) {
 	);
 }
 
+function PauseButton() {
+	const pause = useApp((s) => s.pause);
+	const isPlaying = useApp((s) => s.screen === "playing");
+	const isCoop = useApp((s) => s.game?.kind === "coop");
+	if (!isPlaying) return null;
+	return (
+		<button type="button" className="pause" onClick={pause}>
+			{isCoop ? "Menu" : "Pause"} <kbd>Esc</kbd>
+		</button>
+	);
+}
+
 export function Hud() {
 	const hud = useApp((s) => s.hud);
 	const camera = useApp((s) => s.cameraMode);
@@ -39,6 +51,7 @@ export function Hud() {
 				))}
 			</div>
 			<div className="hud-right">
+				<PauseButton />
 				<div className="stat">
 					wave <b>{hud.wave}</b>
 				</div>
@@ -47,7 +60,7 @@ export function Hud() {
 					<b>{Math.round(hud.accuracy * 100)}%</b>
 				</div>
 				<div className="stat dim">
-					{CAMERA_NAMES[camera]} <kbd>Tab</kbd> · <kbd>Esc</kbd> menu
+					{CAMERA_NAMES[camera]} <kbd>Tab</kbd>
 				</div>
 				{code && (
 					<div className="stat">

@@ -70,11 +70,7 @@ export function handleKey(
 	if (press.key === "Tab") return result(input, { action: "cycleCamera" });
 	if (press.key === " ")
 		return result({ ...input, typing: clearInput(typing) });
-	if (press.key === "Escape") {
-		return typing.buffer === ""
-			? result(input, { action: "pause" })
-			: result({ ...input, typing: clearInput(typing) });
-	}
+	if (press.key === "Escape") return result(input, { action: "pause" });
 	if (press.key === "Backspace") {
 		const cleared = press.ctrl || press.alt || press.meta;
 		const next = cleared ? clearInput(typing) : pressBackspace(typing, words);

@@ -35,7 +35,7 @@ export function Menu() {
 					Mistyped? <kbd>Space</kbd> clears it all
 				</li>
 				<li>
-					<kbd>Tab</kbd> camera · <kbd>Esc</kbd> menu
+					<kbd>Tab</kbd> camera · <kbd>Esc</kbd> pause
 				</li>
 			</ul>
 		</div>

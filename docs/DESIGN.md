@@ -19,7 +19,7 @@ A 3D browser typing-shooter. You control a low-poly robot by typing: floor words
   - First char matching no word: key ignored, small red flash on your bot, not kept.
   - Target dies or a teammate completes it first: your buffer clears.
 - The locked word grows and is drawn in front of every other label, with a red glow while it has wrong letters.
-- **Keys:** Space clears the buffer and the lock (no word has a space); Backspace deletes one char; Ctrl/Alt+Backspace also clears the buffer; Esc with text clears buffer + lock; Esc with empty buffer opens pause (pauses in single player, menu-only in multiplayer); Tab toggles camera. Words are letters only, so digits/F-keys stay free.
+- **Keys:** Space clears the buffer and the lock (no word has a space); Backspace deletes one char; Ctrl/Alt+Backspace also clears the buffer; Esc, or the button in the top right, pauses at once and keeps what was typed (in multiplayer it only opens the menu); Tab toggles camera. Words are letters only, so digits/F-keys stay free.
 - Typing accuracy feeds score (no damage penalty).
 
 ## Word generation

@@ -69,6 +69,8 @@ export interface Enemy {
 	stunnedUntil: number;
 	attack: EnemyAttack;
 	gunReadyAt: number;
+	/** Bites landed, which wear a runner out. */
+	bites: number;
 }
 
 export interface Bullet {

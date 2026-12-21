@@ -68,6 +68,7 @@ export function spawnEnemy(
 		stunnedUntil: 0,
 		attack: { phase: "ready" },
 		gunReadyAt: 0,
+		bites: 0,
 	};
 	world.enemies.set(enemy.id, enemy);
 	emit(world, {
@@ -259,7 +260,9 @@ function updateRunner(world: World, enemy: Enemy, target: Player, dt: number) {
 		return;
 	}
 	const bite = chaseAndStrike(world, enemy, config, "bite", target, dt);
-	if (bite === "hit") destroyEnemy(world, enemy, null);
+	if (bite !== "hit") return;
+	enemy.bites++;
+	if (enemy.bites >= config.bites) destroyEnemy(world, enemy, null);
 }
 
 const gapTo = (enemy: Enemy, target: Player) =>

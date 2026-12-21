@@ -83,6 +83,7 @@ export const CONFIG = {
 			cooldown: 0.4,
 			interruptedCooldown: 0,
 			damage: 5,
+			bites: 4,
 			hitsEveryone: false,
 			playerKnockback: 0,
 		},

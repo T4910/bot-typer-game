@@ -89,14 +89,16 @@ describe("runner enemies", () => {
 		});
 	});
 
-	it("die as they bite, without scoring for anyone", () => {
+	it("wear out after biting four times, without scoring for anyone", () => {
 		const world = quietWorld();
 		const player = addPlayer(world, "p", "P");
 		const runner = spawnEnemy(world, "runner", 1, vec(0.5, 5.5));
-		const events = run(world, 3);
-		expect(events.filter((e) => e.type === "playerHit")).toMatchObject([
-			{ source: "bite", damage: CONFIG.enemy.runner.damage },
-		]);
+		const { damage, bites } = CONFIG.enemy.runner;
+		const events = run(world, 5);
+		const hits = events.filter((e) => e.type === "playerHit");
+		expect(hits).toHaveLength(bites);
+		expect(hits[0]).toMatchObject({ source: "bite", damage });
+		expect(events.at(-1)).toMatchObject({ type: "enemyDied" });
 		expect(events).toContainEqual(
 			expect.objectContaining({
 				type: "enemyDied",

@@ -1,0 +1,73 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { useApp } from "../game/store";
+import { connect, type RoomCallbacks } from "./connect";
+import { CoopLink } from "./coopLink";
+import { joinCoop } from "./joinCoop";
+
+vi.mock("./connect", () => ({ connect: vi.fn() }));
+
+const leave = vi.fn();
+const app = () => useApp.getState();
+const link = () =>
+	new CoopLink({ code: "ABCDEF", playerId: "me", send: vi.fn() }, vi.fn());
+
+/** Joins a room that has not started yet, and returns what the connection calls back. */
+async function join(): Promise<RoomCallbacks> {
+	await joinCoop({ kind: "quick" }, "Ada");
+	const callbacks = vi.mocked(connect).mock.lastCall?.[2];
+	if (!callbacks) throw new Error("never connected");
+	return callbacks;
+}
+
+beforeEach(() => {
+	vi.clearAllMocks();
+	vi.mocked(connect).mockResolvedValue(leave);
+	app().openLobby();
+});
+
+describe("joinCoop", () => {
+	it("plays once the room starts, and leaves it on quitting", async () => {
+		const { onNewRun } = await join();
+		expect(app().screen).toBe("lobby");
+		onNewRun(link());
+		expect(app()).toMatchObject({ screen: "playing", connecting: false });
+		app().quit();
+		expect(leave).toHaveBeenCalledOnce();
+	});
+
+	it("leaves a room that was backed out of before it started", async () => {
+		const { onNewRun, onLost } = await join();
+		app().quit();
+		expect(leave).toHaveBeenCalledOnce();
+		onNewRun(link());
+		onLost();
+		expect(app()).toMatchObject({ screen: "menu", game: null });
+	});
+
+	it("leaves a room that was backed out of before it connected", async () => {
+		const joining = joinCoop({ kind: "quick" }, "Ada");
+		app().quit();
+		await joining;
+		expect(leave).toHaveBeenCalledOnce();
+		expect(app().leaveRoom).toBeNull();
+	});
+
+	it.each([
+		[522, "That room doesn't exist or is full."],
+		[undefined, "Couldn't reach the game server. Try again in a moment."],
+	])("explains a failure with code %s", async (code, notice) => {
+		vi.mocked(connect).mockRejectedValue(
+			Object.assign(new Error("no"), code ? { code } : {}),
+		);
+		await joinCoop({ kind: "quick" }, "Ada");
+		expect(app()).toMatchObject({ screen: "lobby", connecting: false, notice });
+	});
+
+	it("returns to the lobby when the room is lost", async () => {
+		const { onNewRun, onLost } = await join();
+		onNewRun(link());
+		onLost();
+		expect(app()).toMatchObject({ screen: "lobby", game: null });
+		expect(app().notice).toContain("lost");
+	});
+});

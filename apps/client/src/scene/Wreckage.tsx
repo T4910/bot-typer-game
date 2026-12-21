@@ -2,7 +2,7 @@ import { isWalkable, tileCenter, tileOf, vec } from "@bot-typer/sim";
 import { useFrame } from "@react-three/fiber";
 import { CuboidCollider, Physics, RigidBody } from "@react-three/rapier";
 import { Fragment, useMemo, useRef, useState } from "react";
-import type { Group, Vector3 } from "three";
+import type { Mesh, Vector3 } from "three";
 import { WRECK_LIFE } from "../game/events";
 import { FRAME_ORDER, isFrozen, useRuntime, type Wreck } from "../game/runtime";
 import { useApp } from "../game/store";
@@ -57,13 +57,14 @@ function piecesFor(wreck: Wreck): Piece[] {
 function WreckPieces({ wreck }: { wreck: Wreck }) {
 	const runtime = useRuntime();
 	const pieces = useMemo(() => piecesFor(wreck), [wreck]);
-	const group = useRef<Group>(null);
+	const meshes = useRef<(Mesh | null)[]>([]);
 	useFrame(() => {
 		const left = WRECK_LIFE - (runtime.clock - wreck.born);
-		group.current?.scale.setScalar(Math.min(1, Math.max(0.001, left / FADE)));
+		const size = Math.min(1, Math.max(0.001, left / FADE));
+		for (const mesh of meshes.current) mesh?.scale.setScalar(size);
 	}, FRAME_ORDER.effects);
 	return (
-		<group ref={group}>
+		<>
 			{pieces.map((piece, i) => (
 				<RigidBody
 					// biome-ignore lint/suspicious/noArrayIndexKey: a wreck's pieces never reorder
@@ -77,7 +78,12 @@ function WreckPieces({ wreck }: { wreck: Wreck }) {
 					angularVelocity={piece.spin}
 					colliders="cuboid"
 				>
-					<mesh castShadow>
+					<mesh
+						ref={(mesh) => {
+							meshes.current[i] = mesh;
+						}}
+						castShadow
+					>
 						<boxGeometry args={piece.size} />
 						<meshStandardMaterial
 							color={piece.color}
@@ -90,7 +96,7 @@ function WreckPieces({ wreck }: { wreck: Wreck }) {
 					</mesh>
 				</RigidBody>
 			))}
-		</group>
+		</>
 	);
 }
 

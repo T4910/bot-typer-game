@@ -208,26 +208,27 @@ function realEnemies(world: World): number {
 	return count;
 }
 
+const TITAN = { kind: "titan", tier: 3 } as const;
+
 function spawnNext(world: World) {
 	const { wave } = world;
 	const maxAlive =
 		WAVE.maxAliveBase + WAVE.maxAlivePerPlayer * world.players.size;
 	const isDue = wave.remaining > 0 && world.time >= wave.nextSpawnAt;
 	if (!isDue || realEnemies(world) + wave.runnersDue >= maxAlive) return;
-	const [returning] = wave.recalled;
 	const isTitanPlace = wave.titanDue && wave.remaining === 1;
-	const isTitan = returning ? returning.kind === "titan" : isTitanPlace;
-	const entrance = isTitan
-		? titanEntrance(world)
-		: (freeOf(world, portalsInPlay(world))[0] ?? null);
+	const next = wave.recalled[0] ?? (isTitanPlace ? TITAN : null);
+	const entrance =
+		next?.kind === "titan"
+			? titanEntrance(world)
+			: (freeOf(world, portalsInPlay(world))[0] ?? null);
 	if (!entrance) return;
-	if (returning) {
-		wave.recalled.shift();
-		spawnEnemy(world, returning.kind, returning.tier, entrance);
-	} else if (isTitanPlace) {
-		spawnEnemy(world, "titan", 3, entrance);
-		wave.titanDue = false;
-	} else spawnRolled(world, entrance);
+	if (next === null) spawnRolled(world, entrance);
+	else {
+		spawnEnemy(world, next.kind, next.tier, entrance);
+		const wasRecalled = wave.recalled.shift() !== undefined;
+		if (!wasRecalled) wave.titanDue = false;
+	}
 	wave.remaining--;
 	wave.nextSpawnAt = world.time + spawnInterval(wave.number);
 }

@@ -119,6 +119,7 @@ describe("runner enemies", () => {
 		run(world, 0.2);
 		expect(player.hp).toBe(CONFIG.player.maxHp);
 		expect(world.enemies.has(runner.id)).toBe(true);
+		expect(runner.bites).toBe(0);
 	});
 });
 

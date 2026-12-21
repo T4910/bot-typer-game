@@ -1,0 +1,66 @@
+import type { EnemyKind, Tier } from "../config";
+import type { Vec } from "../vec";
+
+export type DamageSource = "claw" | "bullet";
+
+export type GameEvent =
+	| {
+			readonly type: "playerMoved";
+			readonly playerId: string;
+			readonly to: Vec;
+	  }
+	| {
+			readonly type: "shot";
+			readonly playerId: string;
+			readonly enemyId: string;
+			readonly wordId: string;
+			readonly from: Vec;
+			readonly to: Vec;
+	  }
+	| {
+			readonly type: "enemyDied";
+			readonly enemyId: string;
+			readonly kind: EnemyKind;
+			readonly tier: Tier;
+			readonly pos: Vec;
+			readonly playerId: string;
+	  }
+	| {
+			readonly type: "enemySpawned";
+			readonly enemyId: string;
+			readonly pos: Vec;
+	  }
+	| { readonly type: "clawStart"; readonly enemyId: string }
+	| {
+			readonly type: "aimStart";
+			readonly enemyId: string;
+			readonly from: Vec;
+			readonly to: Vec;
+	  }
+	| {
+			readonly type: "fired";
+			readonly enemyId: string;
+			readonly bulletId: string;
+	  }
+	| {
+			readonly type: "bulletEnded";
+			readonly bulletId: string;
+			readonly pos: Vec;
+			readonly hitPlayerId: string | null;
+	  }
+	| {
+			readonly type: "playerHit";
+			readonly playerId: string;
+			readonly damage: number;
+			readonly source: DamageSource;
+			readonly from: Vec;
+	  }
+	| { readonly type: "playerDowned"; readonly playerId: string }
+	| {
+			readonly type: "playerRevived";
+			readonly playerId: string;
+			readonly by: string;
+	  }
+	| { readonly type: "waveStarted"; readonly wave: number }
+	| { readonly type: "waveCleared"; readonly wave: number }
+	| { readonly type: "gameOver" };

@@ -1,0 +1,163 @@
+import { boundedCity, endlessCity } from "../city";
+import { CONFIG, type EnemyKind, type Tier } from "../config";
+import { type GameMap, isWalkable, type TileCoord } from "../map";
+import { createRng, type Rng } from "../rng";
+import { type Vec, vec } from "../vec";
+import type { GameEvent } from "./events";
+
+export type GameMode = "single" | "coop";
+
+export interface Word {
+	readonly id: string;
+	readonly text: string;
+}
+
+export interface FloorWord extends Word {
+	readonly slot: TileCoord;
+}
+
+export interface Keystrokes {
+	correct: number;
+	wrong: number;
+}
+
+export interface Player {
+	readonly id: string;
+	readonly name: string;
+	readonly joinedAt: number;
+	pos: Vec;
+	facing: number;
+	faceTargetUntil: number;
+	hp: number;
+	state: "alive" | "downed";
+	path: TileCoord[];
+	floorWords: FloorWord[];
+	floorVersion: number;
+	reviveWord: Word | null;
+	lastHurtAt: number;
+	score: number;
+	kills: number;
+	lettersTyped: number;
+	keystrokes: Keystrokes;
+	lastSeq: number;
+	letterBudget: number;
+	letterBudgetAt: number;
+}
+
+export type EnemyAttack =
+	| { readonly phase: "ready" }
+	| { readonly phase: "windup"; readonly until: number }
+	| { readonly phase: "aiming"; readonly until: number; readonly aimAt: Vec }
+	| { readonly phase: "cooldown"; readonly until: number };
+
+export interface Enemy {
+	readonly id: string;
+	readonly kind: EnemyKind;
+	readonly tier: Tier;
+	pos: Vec;
+	facing: number;
+	words: Word[];
+	stunnedUntil: number;
+	attack: EnemyAttack;
+}
+
+export interface Bullet {
+	readonly id: string;
+	readonly ownerId: string;
+	readonly velocity: Vec;
+	readonly expiresAt: number;
+	pos: Vec;
+}
+
+export interface WaveState {
+	number: number;
+	remaining: number;
+	nextSpawnAt: number;
+	nextWaveAt: number | null;
+}
+
+export interface World {
+	readonly mode: GameMode;
+	map: GameMap;
+	readonly rng: Rng;
+	time: number;
+	phase: "playing" | "over";
+	wave: WaveState;
+	readonly players: Map<string, Player>;
+	readonly enemies: Map<string, Enemy>;
+	readonly bullets: Map<string, Bullet>;
+	nextId: number;
+	events: GameEvent[];
+	flow: { readonly key: string; readonly field: Float64Array } | null;
+	/** Where each robot last stood clear of everyone, keyed by `enemy:<id>` / `player:<id>`. */
+	clearPositions: Map<string, Vec>;
+}
+
+export interface WorldOptions {
+	readonly seed: number;
+	readonly mode: GameMode;
+	readonly map?: GameMap;
+}
+
+const WORLD_RNG_SALT = 0x9e3779b9;
+
+export function assertPlayableMap(map: GameMap) {
+	const problems = [
+		map.width > 0 && map.height > 0 ? null : "map has no area",
+		map.tiles.length === map.width * map.height
+			? null
+			: "tile count does not match size",
+		map.spawns.length > 0 ? null : "map has no spawns",
+		map.portals.length > 0 ? null : "map has no portals",
+		[...map.spawns, ...map.portals, ...map.slots].every((t) =>
+			isWalkable(map, t.x, t.y),
+		)
+			? null
+			: "spawns, portals and slots must be on walkable tiles",
+	].filter((p) => p !== null);
+	if (problems.length > 0)
+		throw new Error(`Unplayable map: ${problems.join("; ")}`);
+}
+
+export function createWorld({ seed, mode, map: custom }: WorldOptions): World {
+	const map =
+		custom ??
+		(mode === "single" ? endlessCity(seed, vec(0, 0)) : boundedCity(seed));
+	assertPlayableMap(map);
+	return {
+		mode,
+		map,
+		rng: createRng(seed ^ WORLD_RNG_SALT),
+		time: 0,
+		phase: "playing",
+		wave: {
+			number: 0,
+			remaining: 0,
+			nextSpawnAt: 0,
+			nextWaveAt: CONFIG.wave.firstWaveDelay,
+		},
+		players: new Map(),
+		enemies: new Map(),
+		bullets: new Map(),
+		nextId: 1,
+		events: [],
+		flow: null,
+		clearPositions: new Map(),
+	};
+}
+
+export const newId = (world: World, prefix: string) =>
+	`${prefix}${world.nextId++}`;
+
+export const emit = (world: World, event: GameEvent) => {
+	world.events.push(event);
+};
+
+export function drainEvents(world: World): GameEvent[] {
+	const events = world.events;
+	world.events = [];
+	return events;
+}
+
+export const alivePlayers = (world: World) =>
+	[...world.players.values()].filter((p) => p.state === "alive");

@@ -1,6 +1,6 @@
 # New mechanics — proposal
 
-Built so far: the reserved words, the runner, the jammer and the titan. Numbers are starting points for playtesting.
+All of it is built. Numbers are starting points for playtesting.
 
 ## Names
 
@@ -47,10 +47,10 @@ A special move that gets you out of trouble.
 
 - **Charges:** none in waves 1–3, one per wave in 4–6, two in 7–9, and so on: `floor((wave - 1) / 3)`. They refill each wave and don't carry over.
 - **When:** with a charge left, 40 HP or less, and at least 3 real enemies within 5 tiles. The popup then flickers in at the side like a failing light: "In a sticky situation?" with **sticky** as keys at the bottom. It goes away when any of these stops being true. Only then can the word be typed.
-- **What it does:** you type `sticky`, then a sentence of about 25–35 letters. Finishing it destroys every enemy within 12 tiles of you.
-- **While you type the sentence:** Space is an ordinary key, mistakes need Backspace, and the zone has no effect.
+- **What it does:** you type `sticky`, then a sentence of about 25–35 letters. Finishing it destroys every enemy within 12 tiles of you, and each real one scores as a kill. The typing itself doesn't count towards your speed, accuracy or score.
+- **While you type the sentence:** Space is an ordinary key, mistakes need Backspace one letter at a time, and the zone has no effect.
   - Single player: the world stands still, with no time limit.
-  - Co-op: only you stop. The others play on, enemies can't hurt you and stop chasing you, and you have 12 s. If time runs out the charge is spent and nothing explodes.
+  - Co-op: only you stop. The others play on, enemies can't hurt, chase or push you, bullets fly past, and you have 12 s. The others see that you are "typing a way out". If time runs out the charge is spent and nothing explodes.
 - A titan destroyed this way still releases its five.
 
 ## Typed navigation

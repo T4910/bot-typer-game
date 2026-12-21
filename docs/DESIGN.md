@@ -9,6 +9,7 @@ A 3D browser typing-shooter. You control a low-poly robot by typing: floor words
 - From wave 3, tiny fast **runners** come in swarms from several sides. Each has one floor-length word, bites once and dies of it.
 - From wave 5, a **jammer** stops a few tiles away and projects a ring in which nothing clears the typed letters all at once. It also sends hologram runners with misspelt words, which can't hurt you and score nothing.
 - In wave 7 and every third wave after it, a **titan** comes last: 5 long words, a gun from afar and a body slam up close. When it dies it breaks open and lets out four pincers and a gunner.
+- From wave 4, a hurt and surrounded player can type `sticky`, then a sentence, to destroy every enemy around them. A few charges come with each wave.
 - Gun enemies keep their distance and shoot. Bullets cannot be typed — you dodge by moving (typing a floor word) or by putting cover between you and them.
 
 ## Typing & targeting
@@ -22,7 +23,7 @@ A 3D browser typing-shooter. You control a low-poly robot by typing: floor words
   - First char matching no word: key ignored, small red flash on your bot, not kept.
   - Target dies or a teammate completes it first: your buffer clears.
 - The locked word grows and is drawn in front of every other label, with a red glow while it has wrong letters.
-- **Keys:** Space clears the buffer and the lock (no word has a space); Backspace deletes one char; Ctrl/Alt+Backspace also clears the buffer; neither works inside a jammer's ring; Esc, or the button under the score, pauses at once and keeps what was typed (in multiplayer it opens a menu with a button that pauses for the whole team); Tab toggles camera. Words are letters only, so digits/F-keys stay free.
+- **Keys:** Space clears the buffer and the lock (no word has a space); Backspace deletes one char; Ctrl/Alt+Backspace also clears the buffer; neither works inside a jammer's ring or in a sticky sentence, where Space is a letter; Esc, or the button under the score, pauses at once and keeps what was typed (in multiplayer it opens a menu with a button that pauses for the whole team); Tab toggles camera. Words are letters only, so digits/F-keys stay free.
 - **Menus are typed too:** every button can be typed by the same rules or clicked. Its word is drawn as keycaps, except in the co-op lobby, where it is underlined in a plain label; the words on one screen all start with different letters. `name` and `code` move into the lobby's text fields, and Esc leaves them. In co-op's menu, `pause` pauses for everyone and `resume` resumes for everyone. During play only Esc and the button pause.
 - Typing accuracy feeds score (no damage penalty).
 

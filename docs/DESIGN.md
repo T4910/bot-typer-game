@@ -58,7 +58,7 @@ A 3D browser typing-shooter. You control a low-poly robot by typing: floor words
 - **Spacious:** about 10% of cells are blocked.
 - **Single player is endless.** The sim holds a 3×3-block window that moves with the bot. Coordinates stay global; only the window changes.
 - **Co-op is bounded.** It is a fixed 2×2-block square (64×64 cells) of the same city, closed off by barriers just outside its edge. The city carries on past them as scenery, without portals or word markers.
-- Floor words sit on about one cell in every 4×4. A player has words on the slots within 14 cells, and keeps a word until it is 17 cells behind. At least 4 words are within an 8-cell walk of any floor cell, in different directions.
+- Floor words sit on about one cell in every 4×4. A player has words on the slots within 14 cells, and keeps a word until it is 17 cells behind. In the endless city at least 4 words are within an 8-cell walk of any floor cell, in different directions; a corner of the co-op map can have 3.
 - Enemies come out of one of the 3 nearest portals that are 9 to 30 cells away. An enemy more than 31 cells from every player goes back into the wave and comes out of a nearer portal.
 
 ## Camera
@@ -75,13 +75,14 @@ A 3D browser typing-shooter. You control a low-poly robot by typing: floor words
 
 - Endless waves, escalating enemy tiers and gun-enemy ratio.
 - Wave _n_ has 1 + 2 × _n_ enemies, so wave 1 has 3. They come 4.1 s apart in wave 1, and 0.4 s closer together each wave down to 0.5 s.
-- Score = kills × word length × accuracy multiplier; live WPM.
+- Each enemy word scores 10 per letter, and a kill adds 50 × the enemy's tier. Both are multiplied by 0.5 + accuracy. Live WPM.
+- Accuracy is the letters of accepted words against typos. Only the browser sees typos, so co-op takes them on trust; every other part of the score is checked by the server.
 - Lose at 0 HP → results screen (WPM, accuracy, wave reached).
 - Campaign / handcrafted levels: later.
 
 ### Co-op multiplayer
 
-- 1–4 players. Join via 6-letter room code or Quick Play matchmaking. Host-chosen or random seed.
+- 1–4 players. Join via 6-letter room code or Quick Play matchmaking. Each run gets a random seed.
 - Each player has **their own floor words** (only they see them; only they move themselves).
 - **Enemy words are shared**; first player to complete gets the kill.
 - Enemies target the nearest living player. Enemy count scales with player count.
@@ -156,4 +157,4 @@ Procedural sound effects: key click, error click, shot, hit, enemy death, gun-en
 - **`bot-typer`** is a static site on a CDN. It never sleeps, and single player needs nothing else.
 - **`bot-typer-server`** runs co-op. It sleeps after 15 minutes without players and takes about a minute to wake. Opening the co-op lobby starts waking it, and joining waits up to two minutes for it.
 
-A deploy restarts the server and ends every co-op game, so it only deploys when the server or the shared packages change.
+Both deploy from `main` once the checks in `.github/workflows/checks.yml` pass. A deploy restarts the server and ends every co-op game, so it only deploys when the server or the shared packages change.

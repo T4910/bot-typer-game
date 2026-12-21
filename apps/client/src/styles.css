@@ -471,6 +471,31 @@ button.icon-button:not(:disabled):is(:hover, :focus-visible) {
 	text-decoration: underline wavy;
 }
 
+.label-word {
+	--right: #15803d;
+	--mistake: #b3261a;
+	text-decoration: underline 2px;
+	text-underline-offset: 4px;
+}
+
+.text-button .label-word {
+	--right: #4ade80;
+	--mistake: #ff8a80;
+}
+
+.text-button:not(:disabled):is(:hover, :focus-visible) .label-word {
+	--right: #0b3a1d;
+	--mistake: #4a0500;
+}
+
+.label-right {
+	color: var(--right);
+}
+
+.label-wrong {
+	color: var(--mistake);
+}
+
 .pause-choices {
 	display: grid;
 	grid-template-columns: 1fr auto 1fr;
@@ -666,13 +691,6 @@ button:disabled .cap {
 	color: var(--ink-soft);
 	font-size: 13px;
 	text-align: left;
-}
-
-.field-name {
-	display: flex;
-	align-items: center;
-	justify-content: space-between;
-	gap: 8px;
 }
 
 .lobby form {

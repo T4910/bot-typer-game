@@ -12,7 +12,7 @@ import {
 } from "react";
 import { play } from "../audio/sfx";
 import { menuWord, pressMenuKey } from "../game/menuInput";
-import { typedOf } from "./caps";
+import { type Typed, typedOf } from "./caps";
 import { Cap, KeyCaps } from "./KeyCaps";
 import type { ScreenWord } from "./words";
 
@@ -36,9 +36,12 @@ const isTextField = (target: EventTarget | null) =>
 /** A full-screen menu whose buttons and fields can be typed as well as clicked. */
 export function TypedScreen({
 	className,
+	plain = false,
 	children,
 }: {
 	className: string;
+	/** Draws no keycaps. */
+	plain?: boolean;
 	children: ReactNode;
 }) {
 	const choices = useRef(new Map<string, () => void>());
@@ -86,7 +89,7 @@ export function TypedScreen({
 				{misses > 0 && <div key={misses} className="miss-flash" />}
 				{hasErrors(typing) && (
 					<div className="clear-hint">
-						<Cap letter="Space" state="resting" /> clears
+						{plain ? "Space" : <Cap letter="Space" state="resting" />} clears
 					</div>
 				)}
 			</div>
@@ -153,6 +156,43 @@ export function TypedButton({ word, ...choice }: ChoiceProps) {
 	);
 }
 
+/** `label` in plain letters, with the word to type inside it coloured as it is typed. */
+function TypedLabel({
+	label,
+	word,
+	typed,
+}: {
+	label: string;
+	word: ScreenWord;
+	typed: Typed | null;
+}) {
+	const { correct, wrong } = typed ?? { correct: 0, wrong: "" };
+	const start = label.toLowerCase().indexOf(word);
+	const next = start + correct;
+	const end = start + word.length;
+	return (
+		<span>
+			{label.slice(0, start)}
+			<span className="label-word">
+				<span className="label-right">{label.slice(start, next)}</span>
+				<span className="label-wrong">{wrong}</span>
+				{label.slice(next, end)}
+			</span>
+			{label.slice(end)}
+		</span>
+	);
+}
+
+/** A button lettered in plain text. Its label must contain its word. */
+export function TypedTextButton({ word, ...choice }: ChoiceProps) {
+	const typed = useTypedWord(word, choice.onSelect, choice.disabled);
+	return (
+		<ChoiceButton {...choice} className="text-button">
+			<TypedLabel label={choice.label} word={word} typed={typed} />
+		</ChoiceButton>
+	);
+}
+
 /** A button drawn as a big icon, with its word in plain letters below. */
 export function TypedIconButton({
 	word,
@@ -173,7 +213,7 @@ export function TypedIconButton({
 	);
 }
 
-/** A text field that typing its word moves into; Esc leaves it again. */
+/** A text field that typing the word in its label moves into; Esc leaves it again. */
 export function TypedField({
 	word,
 	label,
@@ -201,10 +241,7 @@ export function TypedField({
 	};
 	return (
 		<label>
-			<span className="field-name">
-				{label}
-				<KeyCaps text={word} typed={typed} />
-			</span>
+			<TypedLabel label={label} word={word} typed={typed} />
 			<input
 				{...input}
 				ref={field}

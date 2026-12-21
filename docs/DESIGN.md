@@ -22,7 +22,7 @@ A 3D browser typing-shooter. You control a low-poly robot by typing: floor words
   - Target dies or a teammate completes it first: your buffer clears.
 - The locked word grows and is drawn in front of every other label, with a red glow while it has wrong letters.
 - **Keys:** Space clears the buffer and the lock (no word has a space); Backspace deletes one char; Ctrl/Alt+Backspace also clears the buffer; neither works inside a jammer's ring; Esc, or the button under the score, pauses at once and keeps what was typed (in multiplayer it opens a menu with a button that pauses for the whole team); Tab toggles camera. Words are letters only, so digits/F-keys stay free.
-- **Menus are typed too:** every button shows its word as keycaps and can be typed by the same rules or clicked; the words on one screen all start with different letters. `name` and `code` move into the lobby's text fields, and Esc leaves them. In co-op's menu, `pause` pauses for everyone and `resume` resumes for everyone. During play only Esc and the button pause.
+- **Menus are typed too:** every button can be typed by the same rules or clicked. Its word is drawn as keycaps, except in the co-op lobby, where it is underlined in a plain label; the words on one screen all start with different letters. `name` and `code` move into the lobby's text fields, and Esc leaves them. In co-op's menu, `pause` pauses for everyone and `resume` resumes for everyone. During play only Esc and the button pause.
 - Typing accuracy feeds score (no damage penalty).
 
 ## Word generation

@@ -5,7 +5,7 @@ import { useApp } from "../game/store";
 import type { RoomRequest } from "../net/connect";
 import { joinCoop } from "../net/joinCoop";
 import { startWakingServer } from "../net/server";
-import { TypedButton, TypedField, TypedScreen } from "./TypedScreen";
+import { TypedField, TypedScreen, TypedTextButton } from "./TypedScreen";
 
 export function Lobby() {
 	const connecting = useApp((s) => s.connecting);
@@ -30,7 +30,7 @@ export function Lobby() {
 	};
 
 	return (
-		<TypedScreen className="menu">
+		<TypedScreen className="menu" plain>
 			<h2>Co-op</h2>
 			<div className="lobby">
 				<TypedField
@@ -43,13 +43,13 @@ export function Lobby() {
 					onValue={setName}
 				/>
 				<div className="buttons">
-					<TypedButton
+					<TypedTextButton
 						word="quick"
 						disabled={connecting}
 						onSelect={() => join({ kind: "quick" })}
 						label="Quick play"
 					/>
-					<TypedButton
+					<TypedTextButton
 						word="private"
 						disabled={connecting}
 						onSelect={() => join({ kind: "create" })}
@@ -65,7 +65,7 @@ export function Lobby() {
 						maxLength={8}
 						onValue={setCodeText}
 					/>
-					<TypedButton
+					<TypedTextButton
 						word="join"
 						disabled={connecting || !code}
 						onSelect={joinByCode}
@@ -76,7 +76,7 @@ export function Lobby() {
 					{notice ?? (connecting ? "Connecting…" : null)}
 				</p>
 				<div className="buttons">
-					<TypedButton word="back" onSelect={quit} label="Back" />
+					<TypedTextButton word="back" onSelect={quit} label="Back" />
 				</div>
 			</div>
 		</TypedScreen>

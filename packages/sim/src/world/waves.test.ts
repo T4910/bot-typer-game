@@ -201,6 +201,21 @@ describe("followers", () => {
 		expect(staysAt(recallDistance + 2, true)).toBe(true);
 		expect(staysAt(chaseWalk + 2, true)).toBe(false);
 	});
+
+	it("wait in co-op while the player they follow types a sticky sentence", () => {
+		const rows = Array.from({ length: 12 }, () => ".".repeat(70));
+		const world = quietWorld("coop", arena(rows));
+		const player = addPlayer(world, "p", "P");
+		const jammer = spawnEnemy(world, "jammer", 1, vec(68.5, 5.5), {
+			follows: true,
+		});
+		player.pos = vec(68.5 - CONFIG.enemy.chaseWalk - 2, 5.5);
+		const word = player.floorWords[0];
+		if (!word) throw new Error("no floor word");
+		player.sticky = { phase: "sentence", word, endsAt: null };
+		step(world, DT);
+		expect(world.enemies.has(jammer.id)).toBe(true);
+	});
 });
 
 describe("runners near a jammer", () => {

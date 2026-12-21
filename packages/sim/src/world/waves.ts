@@ -8,6 +8,7 @@ import {
 	chargesIn,
 	type Enemy,
 	emit,
+	isTypingSentence,
 	type WaveState,
 	type World,
 } from "./state";
@@ -181,10 +182,16 @@ export const hasTitan = (wave: number) =>
 	wave >= WAVE.titan.fromWave &&
 	(wave - WAVE.titan.fromWave) % WAVE.titan.every === 0;
 
-/** Far from every player; a follower only once it has lost their trail too. */
-const isOutrun = (world: World, enemy: Enemy) =>
-	distanceToPlayers(world, enemy.pos) > CONFIG.enemy.recallDistance &&
-	!(enemy.follows && isOnTrail(world, enemy));
+/** A player typing a sticky sentence hides from the hunt, but not from those already following. */
+const keepsFollowing = (world: World, enemy: Enemy) =>
+	enemy.follows &&
+	(alivePlayers(world).some(isTypingSentence) || isOnTrail(world, enemy));
+
+const isOutrun = (world: World, enemy: Enemy) => {
+	const isFar =
+		distanceToPlayers(world, enemy.pos) > CONFIG.enemy.recallDistance;
+	return isFar && !keepsFollowing(world, enemy);
+};
 
 /** Enemies the players have outrun go back into the wave, to come out of a nearer portal as they were. */
 function recallStrays(world: World) {
@@ -268,7 +275,7 @@ function nextInLine(wave: WaveState, titanFirst: boolean): Arrival {
 		: { from: "roll" };
 }
 
-function hasRoom(world: World) {
+function hasRoomForMore(world: World) {
 	const { wave, players } = world;
 	const maxAlive = WAVE.maxAliveBase + WAVE.maxAlivePerPlayer * players.size;
 	return wave.remaining > 0 && realEnemies(world) + wave.runnersDue < maxAlive;
@@ -292,7 +299,7 @@ function entrancesFor(world: World, arrival: Arrival): Vec[] {
 }
 
 function spawnNext(world: World) {
-	if (!hasRoom(world) || world.time < world.wave.nextSpawnAt) return;
+	if (!hasRoomForMore(world) || world.time < world.wave.nextSpawnAt) return;
 	const next = nextInLine(world.wave, false);
 	const [entrance] = entrancesFor(world, next);
 	if (entrance) letOut(world, next, entrance);
@@ -300,7 +307,7 @@ function spawnNext(world: World) {
 
 /** A player who comes close to a portal may draw the next enemy out of it, a waiting titan first. */
 function ambush(world: World) {
-	if (!hasRoom(world)) return;
+	if (!hasRoomForMore(world)) return;
 	const { reach, chancePerSecond } = WAVE.ambush;
 	const near = world.map.portals
 		.map(tileCenter)

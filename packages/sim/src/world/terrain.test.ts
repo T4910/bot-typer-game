@@ -88,6 +88,10 @@ describe("the endless city", () => {
 			Math.hypot(titan.pos.x - player.pos.x, titan.pos.y - player.pos.y) >
 				CONFIG.enemy.recallDistance;
 		expect(isStuckFar).toBe(false);
+		const titans = [...world.enemies.values(), ...world.wave.recalled].filter(
+			(e) => e.kind === "titan",
+		);
+		expect(titans).toHaveLength(1);
 	});
 
 	it("brings outrun enemies back through nearer portals without losing any", () => {

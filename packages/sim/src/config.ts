@@ -30,7 +30,7 @@ export const CONFIG = {
 		stun: 0.25,
 		directChaseRange: 3,
 		recallDistance: 27,
-		/** Some of these keep coming however far the players run, for as long as they can find a way to them. */
+		/** Some of these keep coming for as long as they can find a way to the players. */
 		followers: { kinds: ["jammer", "titan"], share: 0.4 },
 		chaseWalk: 45,
 		pincer: {

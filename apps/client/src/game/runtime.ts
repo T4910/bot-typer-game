@@ -67,9 +67,10 @@ export interface GameRuntime {
 	words: readonly ActiveWord[];
 	clock: number;
 	shakeUntil: number;
-	/** Where each robot's label floats, and where each player's blaster points from. */
+	/** Where each robot's label floats. */
 	readonly anchors: Map<string, Vector3>;
-	readonly muzzles: Map<string, Vector3>;
+	/** Where the light a robot gives off starts: a shot, a sight line or a hologram beam. */
+	readonly beamSources: Map<string, Vector3>;
 	readonly actions: Map<string, Actions>;
 	readonly lasers: Laser[];
 	readonly bursts: Burst[];
@@ -120,7 +121,7 @@ export function createRuntime(session: GameSession): GameRuntime {
 		clock: 0,
 		shakeUntil: 0,
 		anchors: new Map(),
-		muzzles: new Map(),
+		beamSources: new Map(),
 		actions: new Map(),
 		lasers: [],
 		bursts: [],

@@ -58,7 +58,7 @@ export const CONFIG = {
 			radius: 0.42,
 			speed: { 1: 1.0, 2: 1.0, 3: 1.0 },
 			standOff: 4,
-			zone: 5,
+			zone: 15,
 			projectRange: 12,
 			projectEvery: 4,
 			maxHolograms: 3,

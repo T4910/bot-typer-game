@@ -1,14 +1,11 @@
 import { useFrame } from "@react-three/fiber";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { type Group, Vector3 } from "three";
+import type { Group, Vector3 } from "three";
 import { FRAME_ORDER, useRuntime, yawOf } from "../game/runtime";
 import { useApp } from "../game/store";
 import { type CastMember, castOf, robotPose, sameCast } from "./cast";
 import { RobotModel } from "./models";
 import { MODEL_FILES } from "./robot";
-
-/** From a jammer's label down to the top of its body, where its beams start. */
-const LENS_BELOW_LABEL = 0.4;
 
 function remember(places: Map<string, Vector3>, id: string, at: Vector3) {
 	const known = places.get(id);
@@ -25,23 +22,22 @@ function Robot({ id, kind, projectedBy }: CastMember) {
 		(position: Vector3) => remember(runtime.anchors, id, position),
 		[runtime, id],
 	);
-	const onMuzzle = useCallback(
-		(position: Vector3) => remember(runtime.muzzles, id, position),
+	const onBeamSource = useCallback(
+		(position: Vector3) => remember(runtime.beamSources, id, position),
 		[runtime, id],
 	);
-	const beamFrom = useMemo(() => {
-		if (projectedBy === null) return null;
-		const lens = new Vector3();
-		return () => {
-			const label = runtime.anchors.get(projectedBy);
-			return label ? lens.copy(label).setY(label.y - LENS_BELOW_LABEL) : null;
-		};
-	}, [runtime, projectedBy]);
+	const beamFrom = useMemo(
+		() =>
+			projectedBy === null
+				? null
+				: () => runtime.beamSources.get(projectedBy) ?? null,
+		[runtime, projectedBy],
+	);
 
 	useEffect(
 		() => () => {
 			runtime.anchors.delete(id);
-			runtime.muzzles.delete(id);
+			runtime.beamSources.delete(id);
 		},
 		[runtime, id],
 	);
@@ -59,7 +55,7 @@ function Robot({ id, kind, projectedBy }: CastMember) {
 				kind={kind}
 				pose={pose}
 				onAnchor={onAnchor}
-				onMuzzle={onMuzzle}
+				onBeamSource={onBeamSource}
 				beamFrom={beamFrom}
 				approved={approved}
 			/>

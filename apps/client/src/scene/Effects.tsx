@@ -75,7 +75,7 @@ function Lasers() {
 		const lasers = runtime.lasers.slice(-MAX_BEAMS);
 		lasers.forEach((laser, i) => {
 			const fade = 1 - (runtime.clock - laser.born) / LASER_LIFE;
-			const from = runtime.muzzles.get(laser.shooterId) ?? laser.from;
+			const from = runtime.beamSources.get(laser.shooterId) ?? laser.from;
 			placeBeam(beams, i, from, laser.to, LASER_WIDTH * fade);
 		});
 		hideFrom(beams, lasers.length, MAX_BEAMS);
@@ -105,8 +105,10 @@ function AimLines() {
 		let count = 0;
 		for (const enemy of runtime.views.enemies.values()) {
 			if (!enemy.aimAt || count >= MAX_BEAMS) continue;
+			const eye = runtime.beamSources.get(enemy.id);
 			const pose = runtime.poses.get(enemy.id) ?? enemy;
-			aimFrom.set(pose.x, AIM_HEIGHT, pose.y);
+			if (eye) aimFrom.copy(eye);
+			else aimFrom.set(pose.x, AIM_HEIGHT, pose.y);
 			aimTo.set(enemy.aimAt.x, BULLET_HEIGHT, enemy.aimAt.y);
 			const pulse = 0.02 + 0.015 * Math.abs(Math.sin(runtime.clock * 18));
 			placeBeam(sights, count++, aimFrom, aimTo, pulse);

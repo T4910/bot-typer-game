@@ -12,6 +12,5 @@ export const PALETTE = {
 	runnerBody: "#3b86ff",
 	runnerDark: "#1d3a6e",
 	enemyGlow: "#ff3b2f",
-	jam: "#ff3b2f",
 	portal: "#a855f7",
 } as const;

@@ -24,8 +24,8 @@ export interface RobotModelProps {
 	readonly pose: () => RobotPose;
 	/** Receives the world position the floating label should sit on. */
 	readonly onAnchor: (position: Vector3) => void;
-	/** Receives the world position a player's shots leave from. */
-	readonly onMuzzle: (position: Vector3) => void;
+	/** Receives the world position of the kind's `BEAM_NODES`. */
+	readonly onBeamSource: (position: Vector3) => void;
 	/** Where a hologram's beam comes from; null for a real robot. */
 	readonly beamFrom: (() => Vector3 | null) | null;
 }
@@ -51,11 +51,18 @@ const PLACEHOLDER_SCALE: Record<RobotKind, number> = {
 	jammer: 1.2,
 };
 
+/** The part of a model that light comes out of. */
+const BEAM_NODES: Partial<Record<RobotKind, string>> = {
+	player: "muzzle",
+	gunner: "eye",
+	jammer: "lens",
+};
+
 export function GlbRobot({
 	kind,
 	pose,
 	onAnchor,
-	onMuzzle,
+	onBeamSource,
 	beamFrom,
 }: RobotModelProps) {
 	const { scene, animations } = useGLTF(modelUrl(kind));
@@ -71,10 +78,10 @@ export function GlbRobot({
 		if (node) node.rotation.order = "YXZ";
 		return node;
 	}, [model]);
-	const muzzle = useMemo(
-		() => (kind === "player" ? model.getObjectByName("muzzle") : null),
-		[kind, model],
-	);
+	const beamSource = useMemo(() => {
+		const name = BEAM_NODES[kind];
+		return name ? model.getObjectByName(name) : null;
+	}, [kind, model]);
 	const hologram = useHologram(model, beamFrom !== null);
 	const lens = useRef<Vector3 | null>(null);
 	const playing = useRef<PlayingClip | null>(null);
@@ -121,7 +128,7 @@ export function GlbRobot({
 		}
 		if (head)
 			onAnchor(head.getWorldPosition(anchor).setY(anchor.y + LABEL_ABOVE_HEAD));
-		if (muzzle) onMuzzle(muzzle.getWorldPosition(anchor));
+		if (beamSource) onBeamSource(beamSource.getWorldPosition(anchor));
 		if (hologram.current) {
 			lens.current = beamFrom?.() ?? lens.current;
 			hologram.current.update(

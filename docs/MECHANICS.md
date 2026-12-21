@@ -25,7 +25,7 @@ A **hologram** is a runner drawn as a projection, not a kind of its own.
 ## Jammer
 
 - 3 words, speed 1.0. It stops about 4 tiles from you. From wave 5, one alive at a time. A place is a jammer 5% of the time in wave 5 and 10% from wave 6.
-- **Zone:** a 5-tile circle on the ground. While you are inside, Space and Ctrl/Alt+Backspace do nothing. Plain Backspace still removes one letter. Leave the circle or kill the jammer to get them back.
+- **Zone:** a circle on the ground that reaches 15 tiles, which is most of the screen, so killing the jammer is the usual way out. While you are inside, Space and Ctrl/Alt+Backspace do nothing. Plain Backspace still removes one letter. Leaving the circle also gets them back.
 - It has no attack of its own; the zone and the holograms are the threat.
 - **Holograms:** one every 4 s while you are in its sight within 12 tiles, at most 3 alive. They are solid like any robot. They don't count towards the wave or the limit on enemies alive. Each has a misspelt word: a real 4–5 letter word with two neighbouring letters swapped (`world` → `wrold`), never a real word itself, and never starting like any other active word.
 - Typing a hologram's word destroys it, for no score. If one reaches you it vanishes and does no damage. All of a jammer's holograms vanish when it dies.

@@ -40,7 +40,7 @@ function cityWindow(
 	};
 }
 
-/** The part of the endless city around `center`, with at least one whole chunk on every side of it. */
+/** The part of the endless city around `center`, with `windowReach` whole chunks on every side of it. */
 export function endlessCity(seed: number, center: Vec): GameMap {
 	const { x, y } = chunkOf(center);
 	const reach = CONFIG.city.windowReach;

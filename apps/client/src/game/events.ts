@@ -146,6 +146,9 @@ export function applyEvent(
 			burst(runtime, event.pos, PALETTE.stickyGlow, 0.4);
 			play("pop");
 			return {};
+		case "blasted":
+			runtime.actions.set(event.enemyId, { hit: runtime.clock });
+			return {};
 		case "slammed":
 			play("slam");
 			return {};

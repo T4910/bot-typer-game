@@ -45,6 +45,7 @@ export type GameEvent =
 			readonly enemyId: string;
 			readonly pos: Vec;
 	  }
+	| { readonly type: "blasted"; readonly enemyId: string }
 	| { readonly type: "strikeStart"; readonly enemyId: string }
 	| { readonly type: "slammed"; readonly enemyId: string }
 	| { readonly type: "titanOpened"; readonly pos: Vec }

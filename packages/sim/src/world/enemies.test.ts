@@ -152,6 +152,21 @@ describe("exploding runners", () => {
 		expect(player.kills).toBe(2);
 	});
 
+	it("make the enemies they catch flinch away and drop their attack", () => {
+		const { world, runner, pincer } = crowd();
+		pincer.stunnedUntil = 0;
+		pincer.attack = { phase: "windup", until: world.time + 1 };
+		const before = pincer.pos.x;
+		submit(world, "p", runner.words[0]);
+		expect(drainEvents(world)).toContainEqual({
+			type: "blasted",
+			enemyId: pincer.id,
+		});
+		expect(pincer.pos.x).toBeGreaterThan(before);
+		expect(pincer.stunnedUntil).toBeGreaterThan(world.time);
+		expect(pincer.attack.phase).toBe("cooldown");
+	});
+
 	it("take two words off an enemy caught by two of them", () => {
 		const { world, runner, pincer, other } = crowd();
 		other.pos = vec(7.5, 6.5);

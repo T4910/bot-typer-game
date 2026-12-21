@@ -159,12 +159,19 @@ function explode(world: World, runner: Enemy, shooter: Player | null) {
 			e.kind !== "titan" && dist(e.pos, at) <= radius + enemyRadius(e.kind),
 	);
 	for (const enemy of caught)
-		if (world.enemies.has(enemy.id)) loseWord(world, enemy, shooter);
+		if (world.enemies.has(enemy.id)) loseWord(world, enemy, shooter, at);
 }
 
-function loseWord(world: World, enemy: Enemy, shooter: Player | null) {
+function loseWord(
+	world: World,
+	enemy: Enemy,
+	shooter: Player | null,
+	blastAt: Vec,
+) {
 	if (enemy.words.length > 1) {
 		enemy.words = enemy.words.slice(1);
+		flinch(world, enemy, blastAt);
+		emit(world, { type: "blasted", enemyId: enemy.id });
 		return;
 	}
 	destroyEnemy(world, enemy, shooter);
@@ -185,6 +192,12 @@ export function hitEnemy(
 		if (isRealRunner(enemy)) explode(world, enemy, shooter);
 		return true;
 	}
+	flinch(world, enemy, shooter.pos);
+	return false;
+}
+
+/** Staggers a struck enemy away from `from`, breaking off any attack it was winding up. */
+function flinch(world: World, enemy: Enemy, from: Vec) {
 	enemy.stunnedUntil = Math.max(
 		enemy.stunnedUntil,
 		world.time + CONFIG.enemy.stun,
@@ -196,9 +209,8 @@ export function hitEnemy(
 			until: world.time + CONFIG.enemy.stun + recovery,
 		};
 	}
-	pushAway(enemy.pos, shooter.pos, CONFIG.enemy[enemy.kind].knockback);
+	pushAway(enemy.pos, from, CONFIG.enemy[enemy.kind].knockback);
 	resolveWalls(groundFor(world.map, enemy.kind), enemy.pos);
-	return false;
 }
 
 const NEARBY = 2;

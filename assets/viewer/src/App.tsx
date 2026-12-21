@@ -50,6 +50,8 @@ export function App() {
 	const [fade, setFade] = useState(Number(params.get("fade")) || GHOST_OPACITY);
 	const [swarm, setSwarm] = useState(params.get("swarm") ?? "");
 	const [holo, setHolo] = useState(params.get("holo") === "1");
+	const [jammer, setJammer] = useState(params.get("jammer") ?? "");
+	const [titan, setTitan] = useState(params.get("titan") ?? "");
 	const [vanishId, setVanishId] = useState(0);
 	const [city, setCity] = useState<CityStats | null>(null);
 	const isKit = model === KIT;
@@ -76,6 +78,8 @@ export function App() {
 			if (!autoWalk) q.set("walk", "0");
 			if (fade !== GHOST_OPACITY) q.set("fade", String(fade));
 			if (swarm) q.set("swarm", swarm);
+			if (jammer) q.set("jammer", jammer);
+			if (titan) q.set("titan", titan);
 			const at = params.get("at");
 			if (at) q.set("at", at);
 		}
@@ -85,7 +89,7 @@ export function App() {
 		if (markers) q.set("markers", "1");
 		if (holo) q.set("holo", "1");
 		history.replaceState(null, "", `?${q}`);
-	}, [model, clip, cam, aimTest, markers, isKit, isScene, piece, seed, autoWalk, fade, swarm, holo]);
+	}, [model, clip, cam, aimTest, markers, isKit, isScene, piece, seed, autoWalk, fade, swarm, holo, jammer, titan]);
 
 	useEffect(() => {
 		if (!isKit || !url) return;
@@ -176,6 +180,22 @@ export function App() {
 										<input type="checkbox" checked={holo} onChange={(e) => setHolo(e.target.checked)} /> every other one is a hologram
 									</label>
 								)}
+								<select value={jammer} onChange={(e) => setJammer(e.target.value)}>
+									<option value="">no jammer</option>
+									{models.filter((m) => m.name.includes("enemy_jammer")).map((m) => (
+										<option key={m.name} value={m.name}>
+											jammer: {m.name}
+										</option>
+									))}
+								</select>
+								<select value={titan} onChange={(e) => setTitan(e.target.value)}>
+									<option value="">no titan</option>
+									{models.filter((m) => m.name.includes("enemy_titan")).map((m) => (
+										<option key={m.name} value={m.name}>
+											titan: {m.name}
+										</option>
+									))}
+								</select>
 								<p className="dim">Or steer with the arrow keys. New blocks appear as the bot moves.</p>
 							</>
 						)}
@@ -289,7 +309,7 @@ export function App() {
 					<Canvas shadows dpr={[1, 2]}>
 						<Suspense fallback={null}>
 							{isScene ? (
-								<City url={url} seed={seed} cam={cam} bloom={bloom} autoWalk={autoWalk} fade={fade} swarm={swarm || null} holo={holo} onSteer={onSteer} onStats={setCity} />
+								<City url={url} seed={seed} cam={cam} bloom={bloom} autoWalk={autoWalk} fade={fade} swarm={swarm || null} holo={holo} jammer={jammer || null} titan={titan || null} onSteer={onSteer} onStats={setCity} />
 							) : (
 							<Stage
 								key={`${url}/${piece}/${holo}`}

@@ -2,6 +2,7 @@
 	"name": "bot-typer",
 	"private": true,
 	"type": "module",
+	"packageManager": "pnpm@12.30.1",
 	"scripts": {
 		"dev": "pnpm -r --parallel dev",
 		"test": "pnpm -r test",

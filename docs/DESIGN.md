@@ -148,4 +148,11 @@ Procedural sound effects: key click, error click, shot, hit, enemy death, gun-en
 4. Multiplayer: Colyseus rooms, completed-word events, server-confirmed kills, reconnection.
 5. Polish: Rapier debris, audio, balance.
 
-Deployment (client + Colyseus hosting) is decided after step 4.
+## Deployment
+
+`render.yaml` describes two services on Render's free plan:
+
+- **`bot-typer`** is a static site on a CDN. It never sleeps, and single player needs nothing else.
+- **`bot-typer-server`** runs co-op. It sleeps after 15 minutes without players and takes about a minute to wake. Opening the co-op lobby starts waking it, and joining waits up to two minutes for it.
+
+A deploy restarts the server and ends every co-op game, so it only deploys when the server or the shared packages change.

@@ -5,7 +5,8 @@ A 3D browser typing-shooter. You control a low-poly robot by typing: floor words
 ## Core loop
 
 - The map is a grid. Floor words sit on a sparse subset of grid intersections. Typing a floor word walks your bot there.
-- Enemy robots walk toward you and damage you on contact. Each enemy has **3 words** floating above its head; each completed word fires a visible shot and removes ⅓ of its health. Words can be typed in any order.
+- Enemy robots walk toward you and damage you on contact. Pincer and gun enemies have **3 words** floating above their heads; each completed word fires a visible shot and removes ⅓ of the health. Words can be typed in any order.
+- From wave 3, tiny fast **runners** come in swarms from several sides. Each has one floor-length word, bites once and dies of it.
 - Gun enemies keep their distance and shoot. Bullets cannot be typed — you dodge by moving (typing a floor word) or by putting cover between you and them.
 
 ## Typing & targeting
@@ -31,6 +32,7 @@ A 3D browser typing-shooter. You control a low-poly robot by typing: floor words
   2. Prefer first letters not already used by words near the player.
   3. Floor and enemy pools are separate.
   4. Co-op: checked per player against that player's floor words + all shared enemy/revive words.
+  5. No word starts like `pause` or `sticky`, which are kept for typed commands.
 - A used floor word is replaced with a new word.
 
 ## Movement & combat
@@ -74,7 +76,7 @@ A 3D browser typing-shooter. You control a low-poly robot by typing: floor words
 ### Single player
 
 - Endless waves, escalating enemy tiers and gun-enemy ratio.
-- Wave _n_ has 1 + 2 × _n_ enemies, so wave 1 has 3. They come 4.1 s apart in wave 1, and 0.4 s closer together each wave down to 0.5 s.
+- Wave _n_ has 1 + 2 × _n_ enemies, so wave 1 has 3. A swarm of runners counts as one. They come 4.1 s apart in wave 1, and 0.4 s closer together each wave down to 0.5 s.
 - Each enemy word scores 10 per letter, and a kill adds 50 × the enemy's tier. Both are multiplied by 0.5 + accuracy. Live WPM.
 - Accuracy is the letters of accepted words against typos. Only the browser sees typos, so co-op takes them on trust; every other part of the score is checked by the server.
 - Lose at 0 HP → results screen (WPM, accuracy, wave reached).
@@ -136,6 +138,7 @@ Tooling: TypeScript strict, Vitest (sim), Biome.
   - Player: idle, walk, fire (separate aim node), hit, death.
   - Pincer enemy: idle, walk, claw attack, hit, death.
   - Gun enemy: idle, walk, aim/fire, hit, death.
+  - Runner: idle, walk, bite, hit, death.
 - Each model gets a `/models` review page (orbit controls, clip picker) and needs **your approval** before it goes into the game. Nothing is modelled until the user sends inspiration references.
 
 ## Audio (v1)

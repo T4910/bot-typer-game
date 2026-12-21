@@ -4,12 +4,12 @@ Not built yet. Numbers are starting points for playtesting. **Open** marks a cho
 
 ## Names
 
-| Kind in code | What it is | Model file |
-|---|---|---|
-| `runner` | Tiny, very fast bot that comes in swarms | `enemy_runner.glb` |
-| `jammer` | Projects the no-reset zone and hologram runners | `enemy_jammer.glb` |
-| `titan` | Very big bot that releases others when it dies | `enemy_titan.glb` |
-| `pincer`, `gunner` | The existing driller and sniper | unchanged |
+| Kind in code       | What it is                                      | Model file         |
+| ------------------ | ----------------------------------------------- | ------------------ |
+| `runner`           | Tiny, very fast bot that comes in swarms        | `enemy_runner.glb` |
+| `jammer`           | Projects the no-reset zone and hologram runners | `enemy_jammer.glb` |
+| `titan`            | Very big bot that releases others when it dies  | `enemy_titan.glb`  |
+| `pincer`, `gunner` | The existing driller and sniper                 | unchanged          |
 
 A **hologram** is a runner drawn as a projection, not a kind of its own.
 

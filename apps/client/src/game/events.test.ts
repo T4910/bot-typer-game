@@ -1,3 +1,4 @@
+import type { PlayerView } from "@bot-typer/sim";
 import { describe, expect, it } from "vitest";
 import {
 	applyEvent,
@@ -107,6 +108,21 @@ describe("applyEvent", () => {
 		expect(applyEvent(r, { type: "waveStarted", wave: 3 }).banner).toBe(
 			"Wave 3",
 		);
+	});
+
+	it("tells you which teammate went down", () => {
+		const r = runtime();
+		const you = r.views.players.get("you") as PlayerView;
+		const players = new Map(r.views.players).set("ally", {
+			...you,
+			id: "ally",
+			name: "Bo",
+		});
+		r.views = { ...r.views, players };
+		const down = (playerId: string) =>
+			applyEvent(r, { type: "playerDowned", playerId }).banner;
+		expect(down("ally")).toBe("Bo is down");
+		expect(down("you")).toBe("Downed — hold on");
 	});
 
 	it("counts a rejected word as a miss", () => {

@@ -59,6 +59,11 @@ const burst = (runtime: GameRuntime, at: Vec, color: string, height = 0.5) =>
 		color,
 	});
 
+const downedBanner = ({ session, views }: GameRuntime, id: string) =>
+	id === session.playerId
+		? "Downed — hold on"
+		: `${views.players.get(id)?.name ?? "Teammate"} is down`;
+
 /** Turns one sim event into effects, sounds and animation cues; returns anything the UI must show. */
 export function applyEvent(
 	runtime: GameRuntime,
@@ -111,7 +116,7 @@ export function applyEvent(
 			return {};
 		case "playerDowned":
 			play("down");
-			return event.playerId === me ? { banner: "Downed — hold on" } : {};
+			return { banner: downedBanner(runtime, event.playerId) };
 		case "playerRevived":
 			play("revive");
 			return event.playerId === me ? { banner: "Revived" } : {};

@@ -30,6 +30,8 @@ export const CONFIG = {
 		stun: 0.25,
 		directChaseRange: 3,
 		recallDistance: 27,
+		/** With this many enemies out, those trailing off-screen behind the players are moved ahead of them. */
+		trail: { crowd: 5, distance: 13 },
 		/** Some of these keep coming for as long as they can find a way to the players. */
 		followers: { kinds: ["jammer", "titan"], share: 0.4 },
 		chaseWalk: 45,

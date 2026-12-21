@@ -184,6 +184,41 @@ describe("jammers in a wave", () => {
 	});
 });
 
+describe("a trail of enemies", () => {
+	const { crowd, distance } = CONFIG.enemy.trail;
+
+	/** `count` enemies in a line starting `gap` tiles behind a player facing +x; ahead if `gap` is negative. */
+	function trail(count: number, gap: number) {
+		const rows = Array.from({ length: 12 }, () => ".".repeat(70));
+		const world = quietWorld("single", arena(rows));
+		const player = addPlayer(world, "p", "P");
+		Object.assign(player, { pos: vec(35.5, 5.5), facing: 0 });
+		world.wave.nextSpawnAt = Number.POSITIVE_INFINITY;
+		const side = Math.sign(gap);
+		for (let i = 0; i < count; i++)
+			spawnEnemy(world, "pincer", 1, vec(35.5 - gap - side * i, 5.5), {
+				follows: false,
+			}).stunnedUntil = Number.POSITIVE_INFINITY;
+		step(world, DT);
+		return world;
+	}
+
+	it("sends a crowd trailing off-screen behind the player back, to come out ahead", () => {
+		const world = trail(crowd, distance + 1);
+		expect(world.enemies.size).toBe(0);
+		expect(world.wave.recalled).toHaveLength(crowd);
+	});
+
+	it("leaves a smaller crowd to keep chasing", () => {
+		expect(trail(crowd - 1, distance + 1).enemies.size).toBe(crowd - 1);
+	});
+
+	it("leaves enemies on screen or ahead of the player where they are", () => {
+		expect(trail(crowd, distance - crowd).enemies.size).toBe(crowd);
+		expect(trail(crowd, -(distance + 1)).enemies.size).toBe(crowd);
+	});
+});
+
 describe("followers", () => {
 	const staysAt = (distance: number, follows: boolean) => {
 		const rows = Array.from({ length: 12 }, () => ".".repeat(70));
@@ -322,8 +357,12 @@ describe("portals", () => {
 		const { world } = swarmWorld(7, [vec(20, 14), vec(0, 39)]);
 		const { maxAliveBase, maxAlivePerPlayer } = CONFIG.wave;
 		for (let i = 0; i < maxAliveBase + maxAlivePerPlayer; i++)
-			spawnEnemy(world, "pincer", 1, vec(2.5 + i * 3, 30.5)).stunnedUntil =
-				Number.POSITIVE_INFINITY;
+			spawnEnemy(
+				world,
+				"pincer",
+				1,
+				vec(14.5 + (i % 6) * 2, 22.5 + Math.floor(i / 6) * 2),
+			).stunnedUntil = Number.POSITIVE_INFINITY;
 		Object.assign(world.wave, {
 			runnersDue: 0,
 			remaining: 3,
@@ -334,6 +373,35 @@ describe("portals", () => {
 		expect(run(world, 6)).not.toContainEqual(
 			expect.objectContaining({ type: "enemySpawned" }),
 		);
+	});
+
+	it("let others out while a titan waits for a portal with room for it", () => {
+		const { world } = swarmWorld(7, [vec(20, 14), vec(0, 39)]);
+		world.map = {
+			...world.map,
+			tiles: world.map.tiles.map((tile, i) =>
+				i === 13 * 40 + 21 ? Tile.Building : tile,
+			),
+			slots: [],
+		};
+		Object.assign(world.wave, {
+			runnersDue: 0,
+			remaining: 2,
+			recalled: [
+				{ kind: "titan", tier: 3 },
+				{ kind: "pincer", tier: 1 },
+			],
+			nextSpawnAt: world.time,
+		});
+		player0(world).pos = vec(20.5, 18.5);
+		const spawned = run(world, DT).filter((e) => e.type === "enemySpawned");
+		expect(spawned.map((e) => world.enemies.get(e.enemyId)?.kind)).toEqual([
+			"pincer",
+		]);
+		expect(world.wave).toMatchObject({
+			remaining: 1,
+			recalled: [{ kind: "titan", tier: 3 }],
+		});
 	});
 
 	it("let a waiting titan out first", () => {

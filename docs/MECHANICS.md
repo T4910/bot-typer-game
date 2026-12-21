@@ -45,7 +45,7 @@ A **hologram** is a runner drawn as a projection, not a kind of its own.
 
 ## Trails
 
-- With 5 or more enemies out or waiting to come back, one left more than 13 tiles behind every player, while they all run away from it, for 1.5 s goes back into the wave, followers included. It comes out again through the portal most nearly in front of you, with only the words it had left. Nothing moves while a player stands still or types, or when no portal lies ahead.
+- With 5 or more enemies out or waiting to come back, one left more than 13 tiles behind every player, while they all run away from it, for 1.5 s goes back into the wave, followers included. It comes out again, runners too, through a portal ahead of where you run, with only the words it had left; until one is free, new enemies come out first. Nothing moves while a player stands still or types, or when no portal lies ahead. Ahead means where you run, not where a shot turns you.
 
 ## Sticky
 

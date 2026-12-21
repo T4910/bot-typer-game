@@ -1,7 +1,7 @@
-"""Runner candidate "chomper": a hopping ball that is mostly mouth, on two big grasshopper legs.
+"""Runner enemy: a tiny hopping ball that is mostly mouth, on two big grasshopper legs.
 
-Run: blender -b --python assets/src/build_enemy_runner_chomper.py
-Out: apps/client/public/models/review/enemy_runner_chomper.glb
+Run: blender -b --python assets/src/build_enemy_runner.py
+Out: apps/client/public/models/review/enemy_runner.glb
 
 Clips: idle, walk, attack, hit, death. `attack` bites at t = 0.133 s. Faces +Z in three.
 """
@@ -36,7 +36,7 @@ for pair, joints in ((FRONT, (0.08, 0.13, 0.15, 0.15)), (BACK, (0.11, 0.17, 0.24
 b = B.Builder()
 b.cyl("body", "gunmetal", 0.085, 0.09, (0, 0, 0.155), segments=8, radius2=0.155)
 b.cyl("body", "red_dim", 0.13, 0.012, (0, 0, 0.203), segments=8)
-b.dome("head", "rust", 0.165, 0.16, (0, 0, MOUTH_Z + 0.01))
+b.dome("head", "tangerine", 0.165, 0.16, (0, 0, MOUTH_Z + 0.01))
 b.cyl("head", "ink", 0.168, 0.022, (0, 0, MOUTH_Z + 0.012), segments=8)
 b.cyl("head", "ink", 0.08, 0.05, (0, -0.115, 0.31), rot=(58, 0, 0), segments=8)
 b.cyl("head", "red", 0.058, 0.05, (0, -0.128, 0.318), rot=(58, 0, 0), segments=8)
@@ -52,13 +52,13 @@ for leg in FRONT:
     b.segment(f"tibia.{leg}", "steel", P(leg, 0.15, 0.165), P(leg, 0.19, 0.0), 0.04, 0.035, taper=(0.4, 0.4))
 for leg in BACK:
     hip, tibia = f"hip.{leg}", f"tibia.{leg}"
-    b.segment(hip, "rust", P(leg, 0.09, 0.15), P(leg, 0.25, 0.345), 0.075, 0.07, taper=(0.7, 0.7), bevel=0.01)
+    b.segment(hip, "tangerine", P(leg, 0.09, 0.15), P(leg, 0.25, 0.345), 0.075, 0.07, taper=(0.7, 0.7), bevel=0.01)
     b.segment(tibia, "ink", P(leg, 0.24, 0.33, -0.035), P(leg, 0.24, 0.33, 0.035), 0.05, 0.05)
     b.segment(tibia, "steel", P(leg, 0.24, 0.34), P(leg, 0.27, 0.02), 0.045, 0.04, taper=(0.7, 0.7))
     b.box(tibia, "gunmetal", (0.06, 0.12, 0.025), (*P(leg, 0.27, 0)[:2], 0.0125))
 
 objs = b.build("P_")
-arm = B.armature("enemy_runner_chomper", bones)
+arm = B.armature("enemy_runner", bones)
 B.parent_parts(arm, objs)
 
 B.clip(arm, "idle", 25, B.keys(
@@ -106,5 +106,5 @@ B.clip(arm, "death", 14, B.keys(
 ))
 
 B.check_floor(arm)
-B.export_glb(os.path.join(B.MODELS_OUT, "review", "enemy_runner_chomper.glb"))
+B.export_glb(os.path.join(B.MODELS_OUT, "review", "enemy_runner.glb"))
 print(f"[botlib] tris={B.tri_count()}")

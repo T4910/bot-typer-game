@@ -89,12 +89,12 @@ export function applyEvent(
 				pose: runtime.poses.get(event.enemyId) ?? { ...event.pos, facing: 0 },
 				born: runtime.clock,
 			});
-			play("kill");
+			if (event.playerId !== null) play("kill");
 			return {};
 		case "enemySpawned":
 			burst(runtime, event.pos, PALETTE.portal, 0.3);
 			return {};
-		case "clawStart":
+		case "strikeStart":
 			markAction(runtime, event.enemyId, "attack");
 			return {};
 		case "aimStart":

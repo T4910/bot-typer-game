@@ -109,4 +109,22 @@ describe("robotPose", () => {
 		};
 		expect([damageWith(3), damageWith(2), damageWith(1)]).toEqual([0, 0.5, 1]);
 	});
+
+	it("shows a one-word enemy intact until it dies", () => {
+		const runtime = testRuntime();
+		const runner = {
+			id: "e1",
+			kind: "runner" as const,
+			tier: 1 as const,
+			x: 0,
+			y: 0,
+			facing: 0,
+			words: [{ id: "w1", text: "word" }],
+			attack: "ready" as const,
+			aimAt: null,
+			stunned: false,
+		};
+		runtime.views = { ...runtime.views, enemies: new Map([["e1", runner]]) };
+		expect(robotPose(runtime, "e1").damage).toBe(0);
+	});
 });

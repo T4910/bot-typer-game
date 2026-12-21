@@ -75,6 +75,50 @@ describe("shooting enemies", () => {
 	});
 });
 
+describe("runner enemies", () => {
+	it("die to one short word", () => {
+		const world = quietWorld();
+		addPlayer(world, "p", "P");
+		const runner = spawnEnemy(world, "runner", 1, vec(10.5, 10.5));
+		expect(runner.words).toHaveLength(1);
+		expect(runner.words[0]?.text.length).toBeLessThanOrEqual(5);
+		expect(submit(world, "p", runner.words[0])).toEqual({
+			ok: true,
+			kind: "kill",
+		});
+	});
+
+	it("die as they bite, without scoring for anyone", () => {
+		const world = quietWorld();
+		const player = addPlayer(world, "p", "P");
+		const runner = spawnEnemy(world, "runner", 1, vec(0.5, 5.5));
+		const events = run(world, 3);
+		expect(events.filter((e) => e.type === "playerHit")).toMatchObject([
+			{ source: "bite", damage: CONFIG.enemy.runner.damage },
+		]);
+		expect(events).toContainEqual(
+			expect.objectContaining({
+				type: "enemyDied",
+				enemyId: runner.id,
+				playerId: null,
+			}),
+		);
+		expect(world.enemies.size).toBe(0);
+		expect(player).toMatchObject({ kills: 0, score: 0 });
+	});
+
+	it("live on after snapping at a player who got away", () => {
+		const world = quietWorld();
+		const player = addPlayer(world, "p", "P");
+		const runner = spawnEnemy(world, "runner", 1, vec(4.8, 5.5));
+		while (runner.attack.phase !== "windup") step(world, DT);
+		player.pos = vec(9.5, 5.5);
+		run(world, 0.2);
+		expect(player.hp).toBe(CONFIG.player.maxHp);
+		expect(world.enemies.has(runner.id)).toBe(true);
+	});
+});
+
 describe("gunner enemies", () => {
 	it("aim for a second, then fire a bullet that hurts a player who stays put", () => {
 		const world = quietWorld();

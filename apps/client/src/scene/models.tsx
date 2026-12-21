@@ -40,6 +40,12 @@ const WALK = { stride: 10, swing: 0.45, bob: 0.05 };
 const IDLE = { stride: 2, swing: 0.05, bob: 0.015 };
 const AIM_RELAX_RATE = 10;
 const LABEL_ABOVE_HEAD = 0.35;
+const PLACEHOLDER_SCALE: Record<RobotKind, number> = {
+	player: 1,
+	pincer: 1,
+	gunner: 1,
+	runner: 0.6,
+};
 
 export function GlbRobot({ kind, pose, onAnchor, onMuzzle }: RobotModelProps) {
 	const { scene, animations } = useGLTF(modelUrl(kind));
@@ -140,6 +146,7 @@ export function PlaceholderRobot({ kind, pose, onAnchor }: RobotModelProps) {
 	const anchor = useMemo(() => new Vector3(), []);
 	const lastClock = useRef<number | null>(null);
 	const tall = kind === "gunner";
+	const scale = PLACEHOLDER_SCALE[kind];
 	const height = kind === "player" ? 0.75 : tall ? 1.05 : 0.6;
 	const shell = kind === "player" ? PALETTE.playerBody : PALETTE.enemyBody;
 	const trim = kind === "player" ? PALETTE.playerTrim : PALETTE.enemyDark;
@@ -180,12 +187,14 @@ export function PlaceholderRobot({ kind, pose, onAnchor }: RobotModelProps) {
 		if (flash.current) flash.current.visible = since(p, p.hitAt) < HIT_FLASH;
 		if (root.current)
 			onAnchor(
-				root.current.getWorldPosition(anchor).setY(height + LABEL_ABOVE_BODY),
+				root.current
+					.getWorldPosition(anchor)
+					.setY(height * scale + LABEL_ABOVE_BODY),
 			);
 	}, FRAME_ORDER.animate);
 
 	return (
-		<group ref={root}>
+		<group ref={root} scale={scale}>
 			<group ref={body} position-y={height}>
 				{kind === "player" ? (
 					<>

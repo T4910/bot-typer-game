@@ -24,7 +24,7 @@ describe("pincer enemies", () => {
 		const player = addPlayer(world, "p", "P");
 		spawnEnemy(world, "pincer", 1, vec(0.5, 5.5));
 		const events = run(world, 6);
-		expect(events.some((e) => e.type === "clawStart")).toBe(true);
+		expect(events.some((e) => e.type === "strikeStart")).toBe(true);
 		expect(events.find((e) => e.type === "playerHit")).toMatchObject({
 			source: "claw",
 			damage: CONFIG.enemy.pincer.damage,

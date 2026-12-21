@@ -5,6 +5,7 @@ import { angleTo, dist, type Vec, vec } from "../vec";
 import type { WordPool } from "../words";
 import { enemyRadius, moveTowards, pushAway, resolveWalls } from "./bodies";
 import { fireBullet } from "./bullets";
+import type { DamageSource } from "./events";
 import { damagePlayer } from "./players";
 import {
 	alivePlayers,
@@ -16,11 +17,14 @@ import {
 } from "./state";
 import { pickSharedWords } from "./vocabulary";
 
-const WORD_POOL: Record<Tier, WordPool> = {
+const POOL_BY_TIER: Record<Tier, WordPool> = {
 	1: "tier1",
 	2: "tier2",
 	3: "tier3",
 };
+
+const wordPool = (kind: EnemyKind, tier: Tier): WordPool =>
+	kind === "runner" ? "floor" : POOL_BY_TIER[tier];
 
 export function spawnEnemy(
 	world: World,
@@ -34,7 +38,11 @@ export function spawnEnemy(
 		tier,
 		pos: vec(pos.x, pos.y),
 		facing: 0,
-		words: pickSharedWords(world, WORD_POOL[tier], CONFIG.enemy[kind].words),
+		words: pickSharedWords(
+			world,
+			wordPool(kind, tier),
+			CONFIG.enemy[kind].words,
+		),
 		stunnedUntil: 0,
 		attack: { phase: "ready" },
 	};
@@ -47,7 +55,7 @@ export function spawnEnemy(
 	return enemy;
 }
 
-export function destroyEnemy(world: World, enemy: Enemy, by: Player) {
+export function destroyEnemy(world: World, enemy: Enemy, by: Player | null) {
 	world.enemies.delete(enemy.id);
 	emit(world, {
 		type: "enemyDied",
@@ -55,7 +63,7 @@ export function destroyEnemy(world: World, enemy: Enemy, by: Player) {
 		kind: enemy.kind,
 		tier: enemy.tier,
 		pos: vec(enemy.pos.x, enemy.pos.y),
-		playerId: by.id,
+		playerId: by?.id ?? null,
 	});
 }
 
@@ -123,6 +131,7 @@ type Behaviour = (
 const BEHAVIOURS: Record<EnemyKind, Behaviour> = {
 	pincer: updatePincer,
 	gunner: updateGunner,
+	runner: updateRunner,
 };
 
 export function updateEnemies(world: World, dt: number) {
@@ -167,33 +176,68 @@ function updatePincer(
 	field: Float64Array,
 	dt: number,
 ) {
-	const config = CONFIG.enemy.pincer;
+	chaseAndStrike(world, enemy, CONFIG.enemy.pincer, "claw", target, field, dt);
+}
+
+function updateRunner(
+	world: World,
+	enemy: Enemy,
+	target: Player,
+	field: Float64Array,
+	dt: number,
+) {
+	const config = CONFIG.enemy.runner;
+	const hasBitten = chaseAndStrike(
+		world,
+		enemy,
+		config,
+		"bite",
+		target,
+		field,
+		dt,
+	);
+	if (hasBitten) destroyEnemy(world, enemy, null);
+}
+
+type Melee = (typeof CONFIG.enemy)["pincer" | "runner"];
+
+/** Returns true on the tick a strike lands. */
+function chaseAndStrike(
+	world: World,
+	enemy: Enemy,
+	config: Melee,
+	source: DamageSource,
+	target: Player,
+	field: Float64Array,
+	dt: number,
+): boolean {
 	const gap =
 		dist(enemy.pos, target.pos) - config.radius - CONFIG.player.radius;
 
 	if (enemy.attack.phase === "windup") {
-		if (world.time < enemy.attack.until) return;
-		if (gap <= config.hitReach) {
+		if (world.time < enemy.attack.until) return false;
+		const lands = gap <= config.hitReach;
+		if (lands) {
 			damagePlayer(
 				world,
 				target,
 				config.damage,
-				"claw",
+				source,
 				enemy.pos,
 				config.playerKnockback,
 			);
 		}
 		enemy.attack = { phase: "cooldown", until: world.time + config.cooldown };
-		return;
+		return lands;
 	}
 
 	if (gap <= config.reach) {
 		enemy.facing = angleTo(enemy.pos, target.pos);
 		if (enemy.attack.phase === "ready" && world.time >= enemy.stunnedUntil) {
 			enemy.attack = { phase: "windup", until: world.time + config.windup };
-			emit(world, { type: "clawStart", enemyId: enemy.id });
+			emit(world, { type: "strikeStart", enemyId: enemy.id });
 		}
-		return;
+		return false;
 	}
 
 	const close =
@@ -201,6 +245,7 @@ function updatePincer(
 		hasLineOfSight(world.map, enemy.pos, target.pos);
 	if (close) advance(world, enemy, target.pos, dt);
 	else followField(world, enemy, field, "towards", dt);
+	return false;
 }
 
 function updateGunner(

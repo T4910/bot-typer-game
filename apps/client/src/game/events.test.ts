@@ -88,8 +88,8 @@ describe("applyEvent", () => {
 	it("forgets the cues of robots that are gone, but not of one still dying", () => {
 		const r = runtime();
 		const at = { x: 1, y: 1 };
-		applyEvent(r, { type: "clawStart", enemyId: "outrun" });
-		applyEvent(r, { type: "clawStart", enemyId: "dying" });
+		applyEvent(r, { type: "strikeStart", enemyId: "outrun" });
+		applyEvent(r, { type: "strikeStart", enemyId: "dying" });
 		applyEvent(r, {
 			type: "enemyDied",
 			enemyId: "dying",

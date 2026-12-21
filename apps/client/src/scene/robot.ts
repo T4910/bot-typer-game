@@ -6,6 +6,7 @@ export const MODEL_FILES: Record<RobotKind, string> = {
 	player: "player",
 	pincer: "enemy_pincer",
 	gunner: "enemy_gun",
+	runner: "enemy_runner",
 };
 
 export const assetUrl = (path: string) => `${import.meta.env.BASE_URL}${path}`;
@@ -18,6 +19,7 @@ export const REQUIRED_CLIPS: Record<RobotKind, readonly string[]> = {
 	player: ["idle", "walk", "fire", "hit", "death"],
 	pincer: ["idle", "walk", "attack", "hit", "death"],
 	gunner: ["idle", "walk", "fire", "hit", "death"],
+	runner: ["idle", "walk", "attack", "hit", "death"],
 };
 
 export interface RobotPose {

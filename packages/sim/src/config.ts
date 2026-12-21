@@ -53,6 +53,18 @@ export const CONFIG = {
 			cooldown: 3.0,
 			interruptedCooldown: 1.0,
 		},
+		runner: {
+			words: 1,
+			radius: 0.25,
+			speed: { 1: 2.8, 2: 2.8, 3: 2.8 },
+			reach: 0.15,
+			hitReach: 0.35,
+			windup: 0.133,
+			cooldown: 0.4,
+			interruptedCooldown: 0,
+			damage: 5,
+			playerKnockback: 0,
+		},
 	},
 
 	bullet: {
@@ -72,6 +84,8 @@ export const CONFIG = {
 		maxAlivePerPlayer: 2,
 		spawnInterval: { start: 4.5, perWave: 0.4, min: 0.5 },
 		gunnerShare: { fromWave: 2, perWave: 0.08, max: 0.4 },
+		swarmShare: { fromWave: 3, perWave: 0.15, max: 0.25 },
+		swarm: { size: 3, growsEvery: 3, maxSize: 5, spawnInterval: 0.6 },
 		tier2: { fromWave: 3, perWave: 0.15, max: 0.6 },
 		tier3: { fromWave: 5, perWave: 0.06, max: 0.3 },
 		portalClearance: 0.9,
@@ -93,4 +107,4 @@ export const CONFIG = {
 } as const;
 
 export type Tier = 1 | 2 | 3;
-export type EnemyKind = "pincer" | "gunner";
+export type EnemyKind = "pincer" | "gunner" | "runner";

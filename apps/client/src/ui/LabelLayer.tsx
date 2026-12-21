@@ -4,7 +4,7 @@ import {
 	labelView,
 	type TypingState,
 } from "@bot-typer/sim";
-import { type ReactNode, useCallback } from "react";
+import { type ReactNode, useCallback, useState } from "react";
 import { useStore } from "zustand";
 import type { LabelGroup } from "../game/labels";
 import type { GameRuntime } from "../game/runtime";
@@ -65,6 +65,17 @@ function Group({
 	);
 }
 
+/** Shakes each time the player tries the jammed key. */
+function JamHint({ hits }: { hits: number }) {
+	const [hitsBefore] = useState(hits);
+	const shaken = hits > hitsBefore ? " shaken" : "";
+	return (
+		<div key={hits} className={`clear-hint jam-hint${shaken}`}>
+			<Cap letter="Space" state="jammed" /> jammed
+		</div>
+	);
+}
+
 /** Its children lie over the floor words and under every other word. */
 export function LabelLayer({
 	runtime,
@@ -76,16 +87,14 @@ export function LabelLayer({
 	const groups = useStore(runtime.labels, (s) => s.groups);
 	const typing = useStore(runtime.labels, (s) => s.typing);
 	const jammed = useStore(runtime.labels, (s) => s.jammed);
+	const jamHits = useStore(runtime.labels, (s) => s.jamHits);
 	const misses = useStore(runtime.labels, (s) => s.misses);
 	return (
 		<div className="labels">
 			{children}
 			{misses > 0 && <div key={misses} className="miss-flash" />}
 			{jammed ? (
-				<div className="clear-hint jam-hint">
-					<Cap letter="Space" state="jammed" /> jammed
-					<Cap letter="Backspace" state="resting" /> still works
-				</div>
+				<JamHint hits={jamHits} />
 			) : (
 				typing &&
 				hasErrors(typing) && (

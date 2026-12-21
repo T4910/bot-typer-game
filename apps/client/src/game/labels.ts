@@ -79,6 +79,8 @@ export interface LabelState {
 	readonly typing: TypingState | null;
 	/** Whether a jammer keeps the player from clearing the typed letters. */
 	readonly jammed: boolean;
+	/** Times the player tried to clear the letters while jammed. */
+	readonly jamHits: number;
 	readonly misses: number;
 }
 
@@ -91,6 +93,7 @@ export const createLabelStore = (): LabelStore =>
 		signature: "",
 		typing: null,
 		jammed: false,
+		jamHits: 0,
 		misses: 0,
 	}));
 

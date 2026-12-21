@@ -1,6 +1,6 @@
 import { useEffect } from "react";
 import { play } from "../audio/sfx";
-import { signalMiss } from "./events";
+import { signalJam, signalMiss } from "./events";
 import { handleKey } from "./input";
 import type { GameRuntime } from "./runtime";
 import { useApp } from "./store";
@@ -31,11 +31,17 @@ export function useKeyboard(runtime: GameRuntime) {
 			);
 			if (!outcome.handled) return;
 			event.preventDefault();
+			if (outcome.jammed) {
+				// A held key would restart the shake on every repeat and never move it.
+				if (event.repeat) return;
+				signalJam(runtime);
+				signalMiss(runtime);
+				return;
+			}
 			runtime.input = outcome.input;
 			runtime.labels.setState({ typing: outcome.input.typing });
 
 			if (
-				outcome.jammed ||
 				outcome.typingEvents.some(
 					(e) => e.type === "miss" || e.type === "error",
 				)

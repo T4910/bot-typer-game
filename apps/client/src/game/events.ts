@@ -49,6 +49,10 @@ export function expireEffects(runtime: GameRuntime) {
 	keep(runtime.wrecks, WRECK_LIFE);
 }
 
+export function signalJam(runtime: GameRuntime) {
+	runtime.labels.setState((s) => ({ jamHits: s.jamHits + 1 }));
+}
+
 export function signalMiss(runtime: GameRuntime) {
 	play("miss");
 	runtime.labels.setState((s) => ({ misses: s.misses + 1 }));

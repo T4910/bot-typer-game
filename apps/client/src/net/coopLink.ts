@@ -18,6 +18,13 @@ export interface RunListener {
 	rejected(wordId: string, reason: RejectReason): void;
 }
 
+export interface LinkEvents {
+	/** Called for the first run and for each one after it. */
+	onNewRun(link: CoopLink): void;
+	/** Someone paused the game for the whole team, or it goes on (null). */
+	onTeamPause(pausedBy: string | null): void;
+}
+
 interface Run {
 	readonly id: number;
 	readonly seed: number;
@@ -33,7 +40,7 @@ export class CoopLink {
 
 	constructor(
 		private readonly channel: Channel,
-		private readonly onNewRun: (link: CoopLink) => void,
+		private readonly events: LinkEvents,
 	) {}
 
 	get code() {
@@ -62,19 +69,33 @@ export class CoopLink {
 		this.channel.send("word", { seq: this.seq, ...completion });
 	}
 
+	pause() {
+		this.channel.send("pause");
+	}
+
+	resume() {
+		this.channel.send("resume");
+	}
+
 	restart() {
 		this.channel.send("restart");
 	}
 
-	receiveStart({ run: id, seed, snapshot }: ServerMessages["start"]) {
+	receiveStart(start: ServerMessages["start"]) {
+		const { run: id, seed, snapshot, pausedBy } = start;
 		if (this.run?.id === id) {
 			this.run.snapshot = snapshot;
 			this.listener?.resync(snapshot);
-			return;
+		} else {
+			this.run = { id, seed, snapshot };
+			this.listener = null;
+			this.events.onNewRun(this);
 		}
-		this.run = { id, seed, snapshot };
-		this.listener = null;
-		this.onNewRun(this);
+		this.events.onTeamPause(pausedBy);
+	}
+
+	receivePause({ pausedBy }: ServerMessages["pause"]) {
+		this.events.onTeamPause(pausedBy);
 	}
 
 	receiveUpdate({ snapshot, events }: ServerMessages["update"]) {

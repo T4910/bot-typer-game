@@ -89,14 +89,19 @@ describe("Playback", () => {
 function joined() {
 	const send = vi.fn();
 	const onNewRun = vi.fn();
-	const link = new CoopLink({ code: "ABCDEF", playerId: ME, send }, onNewRun);
+	const onTeamPause = vi.fn();
+	const link = new CoopLink(
+		{ code: "ABCDEF", playerId: ME, send },
+		{ onNewRun, onTeamPause },
+	);
 	const start: ServerMessages["start"] = {
 		run: 1,
 		seed: 1,
 		snapshot: firstSnapshot(),
+		pausedBy: null,
 	};
 	link.receiveStart(start);
-	return { link, send, onNewRun, start };
+	return { link, send, onNewRun, onTeamPause, start };
 }
 
 describe("CoopLink", () => {
@@ -114,6 +119,14 @@ describe("CoopLink", () => {
 		expect(link.currentRun.snapshot.time).toBe(5);
 		link.receiveStart({ ...start, run: 2 });
 		expect(onNewRun).toHaveBeenCalledTimes(2);
+	});
+
+	it("reports a team pause as it happens, and again after reconnecting", () => {
+		const { link, onTeamPause, start } = joined();
+		link.receivePause({ pausedBy: "Bo" });
+		expect(onTeamPause).toHaveBeenLastCalledWith("Bo");
+		link.receiveStart({ ...start, pausedBy: null });
+		expect(onTeamPause).toHaveBeenLastCalledWith(null);
 	});
 
 	it("stops telling an old run's listener about a new one", () => {

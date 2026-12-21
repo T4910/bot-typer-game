@@ -46,11 +46,13 @@ const EMPTY_HUD: Hud = {
 	team: [],
 };
 
-interface AppState {
+export interface AppState {
 	readonly screen: Screen;
 	readonly cameraMode: CameraMode;
 	readonly run: number;
 	readonly game: Game | null;
+	/** Who paused a co-op game for the whole team. */
+	readonly pausedBy: string | null;
 	/** Counts visits to a room, so a reply to an abandoned one can be told apart. */
 	readonly attempt: number;
 	readonly connecting: boolean;
@@ -69,7 +71,11 @@ interface AppState {
 	startCoop(link: CoopLink): void;
 	setOnline(online: boolean): void;
 	playAgain(): void;
+	/** Opens the pause screen; a co-op game goes on behind it. */
 	pause(): void;
+	pauseTeam(): void;
+	setTeamPause(pausedBy: string | null): void;
+	/** Asks the room to go on if the team is paused; otherwise only closes the pause screen. */
 	resume(): void;
 	quit(): void;
 	finish(): void;
@@ -84,6 +90,7 @@ const newRun = (state: AppState, game: Game) => ({
 	screen: "playing" as const,
 	run: state.run + 1,
 	game,
+	pausedBy: null,
 	hud: EMPTY_HUD,
 	banner: null,
 });
@@ -97,6 +104,7 @@ const leftRoom = (state: AppState) => ({
 	online: true,
 	leaveRoom: null,
 	game: null,
+	pausedBy: null,
 	banner: null,
 });
 
@@ -105,6 +113,7 @@ export const useApp = create<AppState>()((set, get) => ({
 	cameraMode: "iso",
 	run: 0,
 	game: null,
+	pausedBy: null,
 	attempt: 0,
 	connecting: false,
 	online: true,
@@ -136,7 +145,22 @@ export const useApp = create<AppState>()((set, get) => ({
 		else startSingle();
 	},
 	pause: () => set((s) => (s.screen === "playing" ? { screen: "paused" } : s)),
-	resume: () => set((s) => (s.screen === "paused" ? { screen: "playing" } : s)),
+	pauseTeam: () => {
+		const { game } = get();
+		if (game?.kind === "coop") game.link.pause();
+	},
+	setTeamPause: (pausedBy) =>
+		set((s) => {
+			if (pausedBy === s.pausedBy) return s;
+			const isInGame = s.screen === "playing" || s.screen === "paused";
+			const screen = pausedBy === null ? "playing" : "paused";
+			return isInGame ? { pausedBy, screen } : { pausedBy };
+		}),
+	resume: () => {
+		const { game, pausedBy } = get();
+		if (game?.kind === "coop" && pausedBy !== null) game.link.resume();
+		else set((s) => (s.screen === "paused" ? { screen: "playing" } : s));
+	},
 	quit: () => {
 		const { leaveRoom } = get();
 		set((s) => ({ ...leftRoom(s), screen: "menu", notice: null }));

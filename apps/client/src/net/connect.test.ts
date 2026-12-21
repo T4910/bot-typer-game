@@ -22,7 +22,12 @@ function fakeRoom() {
 	};
 }
 
-const callbacks = { onNewRun: vi.fn(), onConnection: vi.fn(), onLost: vi.fn() };
+const callbacks = {
+	onNewRun: vi.fn(),
+	onTeamPause: vi.fn(),
+	onConnection: vi.fn(),
+	onLost: vi.fn(),
+};
 
 async function connected() {
 	const { hooks, room } = fakeRoom();

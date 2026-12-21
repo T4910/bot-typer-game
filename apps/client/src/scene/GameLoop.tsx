@@ -39,7 +39,7 @@ export function GameLoop() {
 
 	useFrame((_, delta) => {
 		const app = useApp.getState();
-		if (isFrozen(runtime.session, app.screen)) return;
+		if (isFrozen(runtime.session, app)) return;
 		const seconds = Math.min(delta, MAX_FRAME);
 		runtime.clock += seconds;
 

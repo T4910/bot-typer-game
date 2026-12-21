@@ -18,7 +18,7 @@ import {
 	publishGroups,
 } from "./labels";
 import type { Frame, GameSession } from "./session";
-import type { Screen } from "./store";
+import type { AppState } from "./store";
 
 export interface Laser {
 	readonly shooterId: string;
@@ -164,9 +164,13 @@ export const FRAME_ORDER = {
 	project: -10,
 } as const;
 
-/** The menu stops a game only if its session can pause; a finished game always stands still. */
-export const isFrozen = (session: GameSession, screen: Screen) =>
-	screen === "over" || (screen === "paused" && session.pausable);
+/** The pause screen stops a game only if its session can pause or the whole team did; a finished game always stands still. */
+export const isFrozen = (
+	session: GameSession,
+	{ screen, pausedBy }: Pick<AppState, "screen" | "pausedBy">,
+) =>
+	screen === "over" ||
+	(screen === "paused" && (session.pausable || pausedBy !== null));
 
 export const RuntimeContext = createContext<GameRuntime | null>(null);
 

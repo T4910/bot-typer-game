@@ -125,7 +125,7 @@ function Surroundings({ at }: { at: Vector3 }) {
 /** Cosmetic only: debris never affects the simulation. */
 export function Wreckage() {
 	const runtime = useRuntime();
-	const paused = useApp((s) => isFrozen(runtime.session, s.screen));
+	const paused = useApp((s) => isFrozen(runtime.session, s));
 	const [wrecks, setWrecks] = useState<readonly Wreck[]>([]);
 	const seen = useRef({ count: 0, last: "" });
 	useFrame(() => {

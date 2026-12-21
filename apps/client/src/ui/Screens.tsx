@@ -44,16 +44,28 @@ export function Menu() {
 
 export function PauseScreen() {
 	const resume = useApp((s) => s.resume);
+	const pauseTeam = useApp((s) => s.pauseTeam);
 	const quit = useApp((s) => s.quit);
-	const isCoop = useApp((s) => s.game?.kind === "coop");
+	const pausedBy = useApp((s) => s.pausedBy);
+	const isTeamPlaying = useApp(
+		(s) => s.game?.kind === "coop" && s.pausedBy === null,
+	);
 	return (
 		<div className="screen overlay">
-			<h2>{isCoop ? "Menu" : "Paused"}</h2>
-			{isCoop && <p className="tagline">Your team is still playing.</p>}
+			<h2>{isTeamPlaying ? "Menu" : "Paused"}</h2>
+			{isTeamPlaying && <p className="tagline">Your team is still playing.</p>}
+			{pausedBy !== null && (
+				<p className="tagline">{pausedBy} paused the game for everyone.</p>
+			)}
 			<div className="buttons">
 				<button type="button" onClick={resume}>
-					Resume
+					{pausedBy === null ? "Resume" : "Resume for everyone"}
 				</button>
+				{isTeamPlaying && (
+					<button type="button" onClick={pauseTeam}>
+						Pause for everyone
+					</button>
+				)}
 				<SoundToggle />
 				<button type="button" onClick={quit}>
 					Quit to menu

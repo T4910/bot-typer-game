@@ -19,7 +19,7 @@ A 3D browser typing-shooter. You control a low-poly robot by typing: floor words
   - First char matching no word: key ignored, small red flash on your bot, not kept.
   - Target dies or a teammate completes it first: your buffer clears.
 - The locked word grows and is drawn in front of every other label, with a red glow while it has wrong letters.
-- **Keys:** Space clears the buffer and the lock (no word has a space); Backspace deletes one char; Ctrl/Alt+Backspace also clears the buffer; Esc, or the button in the top right, pauses at once and keeps what was typed (in multiplayer it only opens the menu); Tab toggles camera. Words are letters only, so digits/F-keys stay free.
+- **Keys:** Space clears the buffer and the lock (no word has a space); Backspace deletes one char; Ctrl/Alt+Backspace also clears the buffer; Esc, or the button in the top right, pauses at once and keeps what was typed (in multiplayer it opens a menu with a button that pauses for the whole team); Tab toggles camera. Words are letters only, so digits/F-keys stay free.
 - Typing accuracy feeds score (no damage penalty).
 
 ## Word generation
@@ -89,6 +89,7 @@ A 3D browser typing-shooter. You control a low-poly robot by typing: floor words
 - At 0 HP you're **downed**: a teammate who comes close enough (`CONFIG.player.reviveRange`) sees a revive word (10+ letters) over you and types it to revive. Further away they are asked to come closer. The range is wide enough to reach you from a floor word wherever you fall, counting the one you may be lying on. Game over when everyone is down.
 - Drop-in: a room starts playing as soon as it exists, and others can join mid-run. After a game over anyone can start the next run, and so does anyone who joins.
 - If your connection drops, the game reconnects by itself and your place is kept for 30 s. The game waits while nobody in the room is connected.
+- Anyone can pause the game for the whole team from the menu, and anyone can resume it. Everyone sees who paused.
 - PvP: possible later; keep the protocol general.
 
 ## Architecture

@@ -33,6 +33,7 @@ export function GameView({ game }: { game: Game }) {
 
 function Run({ runtime }: { runtime: GameRuntime }) {
 	const screen = useApp((s) => s.screen);
+	const frozen = useApp((s) => isFrozen(runtime.session, s));
 	const approved = useApp((s) => s.approvedModels);
 
 	useEffect(() => {
@@ -45,10 +46,7 @@ function Run({ runtime }: { runtime: GameRuntime }) {
 		preloadModels(kinds.filter((k) => approved.includes(MODEL_FILES[k])));
 	}, [approved]);
 
-	useEffect(
-		() => runtime.session.setPaused(isFrozen(runtime.session, screen)),
-		[runtime, screen],
-	);
+	useEffect(() => runtime.session.setPaused(frozen), [runtime, frozen]);
 
 	useKeyboard(runtime);
 

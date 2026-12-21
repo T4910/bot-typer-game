@@ -4,7 +4,7 @@ import {
 	type ServerMessages,
 } from "@bot-typer/protocol";
 import { Client } from "@colyseus/sdk";
-import { CoopLink } from "./coopLink";
+import { CoopLink, type LinkEvents } from "./coopLink";
 import { serverUrl } from "./server";
 
 export type RoomRequest =
@@ -12,9 +12,7 @@ export type RoomRequest =
 	| { readonly kind: "create" }
 	| { readonly kind: "code"; readonly code: string };
 
-export interface RoomCallbacks {
-	/** Called for the first run and for each one after it. */
-	onNewRun(link: CoopLink): void;
+export interface RoomCallbacks extends LinkEvents {
 	onConnection(online: boolean): void;
 	/** The room is gone for good, whoever ended it. */
 	onLost(): void;
@@ -49,7 +47,7 @@ export async function connect(
 			playerId: room.sessionId,
 			send: (type, message) => room.send(type, message),
 		},
-		callbacks.onNewRun,
+		callbacks,
 	);
 	room.reconnection.minUptime = 0;
 	room.reconnection.maxRetries = RECONNECT_TRIES;
@@ -58,6 +56,9 @@ export async function connect(
 	);
 	room.onMessage("update", (message: ServerMessages["update"]) =>
 		link.receiveUpdate(message),
+	);
+	room.onMessage("pause", (message: ServerMessages["pause"]) =>
+		link.receivePause(message),
 	);
 	room.onMessage("rejected", (message: ServerMessages["rejected"]) =>
 		link.receiveRejection(message),

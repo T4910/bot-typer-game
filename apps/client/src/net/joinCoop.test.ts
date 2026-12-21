@@ -10,8 +10,12 @@ vi.mock("./server", () => ({ wakeServer: vi.fn() }));
 
 const leave = vi.fn();
 const app = () => useApp.getState();
+const send = vi.fn();
 const link = () =>
-	new CoopLink({ code: "ABCDEF", playerId: "me", send: vi.fn() }, vi.fn());
+	new CoopLink(
+		{ code: "ABCDEF", playerId: "me", send },
+		{ onNewRun: vi.fn(), onTeamPause: vi.fn() },
+	);
 
 /** Joins a room that has not started yet, and returns what the connection calls back. */
 async function join(): Promise<RoomCallbacks> {
@@ -84,6 +88,31 @@ describe("joinCoop", () => {
 		);
 		await joinCoop({ kind: "quick" }, "Ada");
 		expect(app()).toMatchObject({ screen: "lobby", connecting: false, notice });
+	});
+
+	it("stops everyone on a team pause, and only goes on when the room says so", async () => {
+		const { onNewRun, onTeamPause } = await join();
+		onNewRun(link());
+		app().pause();
+		app().pauseTeam();
+		expect(send).toHaveBeenLastCalledWith("pause");
+		onTeamPause("Bo");
+		expect(app()).toMatchObject({ screen: "paused", pausedBy: "Bo" });
+		app().resume();
+		expect(send).toHaveBeenLastCalledWith("resume");
+		expect(app().screen).toBe("paused");
+		onTeamPause(null);
+		expect(app()).toMatchObject({ screen: "playing", pausedBy: null });
+	});
+
+	it("keeps your own menu open when the room starts again unpaused", async () => {
+		const { onNewRun, onTeamPause } = await join();
+		onNewRun(link());
+		app().pause();
+		onTeamPause(null);
+		expect(app().screen).toBe("paused");
+		app().resume();
+		expect(app().screen).toBe("playing");
 	});
 
 	it("returns to the lobby when the room is lost", async () => {

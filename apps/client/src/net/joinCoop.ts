@@ -25,6 +25,9 @@ export async function joinCoop(request: RoomRequest, name: string) {
 			onNewRun: (link) => {
 				if (isCurrent()) app.startCoop(link);
 			},
+			onTeamPause: (pausedBy) => {
+				if (isCurrent()) app.setTeamPause(pausedBy);
+			},
 			onConnection: (online) => {
 				if (isCurrent()) app.setOnline(online);
 			},

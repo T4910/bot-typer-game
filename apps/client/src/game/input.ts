@@ -24,27 +24,6 @@ export interface KeyPress {
 
 export type InputAction = "pause" | "cycleCamera";
 
-interface Command extends ActiveWord {
-	readonly action: InputAction;
-}
-
-export const PAUSE_COMMAND: Command = {
-	id: "command:pause",
-	text: "pause",
-	action: "pause",
-};
-
-const COMMANDS = [PAUSE_COMMAND];
-
-const clash = (a: ActiveWord, b: ActiveWord) =>
-	a.text.startsWith(b.text) || b.text.startsWith(a.text);
-
-/** A command steps aside while a word in the world would make it ambiguous. */
-const withCommands = (words: readonly ActiveWord[]): readonly ActiveWord[] => [
-	...words,
-	...COMMANDS.filter((command) => !words.some((word) => clash(word, command))),
-];
-
 export interface InputResult {
 	readonly input: InputState;
 	readonly handled: boolean;
@@ -77,17 +56,16 @@ export function syncInput(
 	input: InputState,
 	words: readonly ActiveWord[],
 ): InputState {
-	const typing = syncWords(input.typing, withCommands(words));
+	const typing = syncWords(input.typing, words);
 	return typing === input.typing ? input : { ...input, typing };
 }
 
 export function handleKey(
 	input: InputState,
 	press: KeyPress,
-	worldWords: readonly ActiveWord[],
+	words: readonly ActiveWord[],
 ): InputResult {
 	const { typing } = input;
-	const words = withCommands(worldWords);
 	if (press.key === "Tab") return result(input, { action: "cycleCamera" });
 	if (press.key === " ")
 		return result({ ...input, typing: clearInput(typing) });
@@ -101,25 +79,11 @@ export function handleKey(
 		return result(input, { handled: false });
 	}
 
-	const key = press.key.toLowerCase();
-	const hasNothingToType =
-		worldWords.length === 0 &&
-		typing.buffer === "" &&
-		!words.some((w) => w.text.startsWith(key));
-	if (hasNothingToType) return result(input);
-
-	const outcome = pressKey(typing, key, words);
+	const outcome = pressKey(typing, press.key, words);
 	const next = { ...input, typing: outcome.state };
 	const done = outcome.events.find((e) => e.type === "complete");
 	const word = done ? words.find((w) => w.id === done.wordId) : undefined;
 	if (!word) return result(next, { typingEvents: outcome.events });
-
-	const command = COMMANDS.find((c) => c.id === word.id);
-	if (command)
-		return result(next, {
-			typingEvents: outcome.events,
-			action: command.action,
-		});
 
 	const { typos } = outcome.state;
 	return result(

@@ -51,8 +51,8 @@ A special move that gets you out of trouble.
 ## Typed navigation
 
 - Every button is also a word you can type; the mouse and Esc keep working.
-- `pause` can be typed in play and `resume` on the pause screen. Text fields (name and room code) keep ordinary typing while focused.
-- Words that work during play, `sticky` and `pause`, are reserved: no word that starts like them is ever picked for a floor tile or an enemy.
+- Esc or the button pauses play, and `resume` can be typed on the pause screen. Text fields (name and room code) keep ordinary typing while focused.
+- `sticky` works during play, so it is reserved: no word that starts like it is ever picked for a floor tile or an enemy.
 
 ## How it fits the code
 

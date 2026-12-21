@@ -58,16 +58,17 @@ function Run({ runtime }: { runtime: GameRuntime }) {
 	return (
 		<div className="game">
 			<World runtime={runtime} />
-			<LabelLayer runtime={runtime} />
-			<Hud runtime={runtime} />
+			<LabelLayer runtime={runtime}>
+				{showsStickyPreview && (
+					<StickyPopup
+						shown={screen === "playing"}
+						typed={{ correct: 0, wrong: "" }}
+						chargesLeft={1}
+					/>
+				)}
+			</LabelLayer>
+			<Hud />
 			<Banner />
-			{showsStickyPreview && (
-				<StickyPopup
-					shown={screen === "playing"}
-					typed={{ correct: 0, wrong: "" }}
-					chargesLeft={1}
-				/>
-			)}
 			{screen === "paused" && <PauseScreen />}
 			{screen === "over" && <Results />}
 		</div>

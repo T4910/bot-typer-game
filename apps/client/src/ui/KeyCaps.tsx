@@ -17,7 +17,7 @@ export function KeyCaps({
 }: {
 	text: string;
 	typed: Typed | null;
-	size?: "tiny" | "small" | "large";
+	size?: "small" | "large";
 }) {
 	return (
 		<span className={`keycaps ${size}`} aria-hidden>

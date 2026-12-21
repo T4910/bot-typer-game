@@ -4,7 +4,7 @@ import {
 	labelView,
 	type TypingState,
 } from "@bot-typer/sim";
-import { useCallback } from "react";
+import { type ReactNode, useCallback } from "react";
 import { useStore } from "zustand";
 import type { LabelGroup } from "../game/labels";
 import type { GameRuntime } from "../game/runtime";
@@ -50,6 +50,7 @@ function Group({
 	return (
 		<div
 			ref={register}
+			aria-hidden
 			className={`label ${group.kind}${tier}`}
 			style={{ visibility: "hidden" }}
 		>
@@ -64,12 +65,20 @@ function Group({
 	);
 }
 
-export function LabelLayer({ runtime }: { runtime: GameRuntime }) {
+/** Its children lie over the floor words and under every other word. */
+export function LabelLayer({
+	runtime,
+	children,
+}: {
+	runtime: GameRuntime;
+	children?: ReactNode;
+}) {
 	const groups = useStore(runtime.labels, (s) => s.groups);
 	const typing = useStore(runtime.labels, (s) => s.typing);
 	const misses = useStore(runtime.labels, (s) => s.misses);
 	return (
-		<div className="labels" aria-hidden>
+		<div className="labels">
+			{children}
 			{misses > 0 && <div key={misses} className="miss-flash" />}
 			{typing && hasErrors(typing) && (
 				<div className="clear-hint">

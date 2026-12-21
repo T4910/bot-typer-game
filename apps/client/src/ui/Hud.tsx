@@ -1,10 +1,5 @@
 import type { CSSProperties } from "react";
-import { useStore } from "zustand";
-import { PAUSE_COMMAND } from "../game/input";
-import type { GameRuntime } from "../game/runtime";
 import { type Teammate, useApp } from "../game/store";
-import { typedOf } from "./caps";
-import { KeyCaps } from "./KeyCaps";
 
 const CAMERA_NAMES = {
 	iso: "Isometric",
@@ -22,26 +17,20 @@ function TeammateRow({ name, health, downed }: Teammate) {
 	);
 }
 
-function PauseButton({ runtime }: { runtime: GameRuntime }) {
-	const typing = useStore(runtime.labels, (s) => s.typing);
+function PauseButton() {
 	const pause = useApp((s) => s.pause);
 	const isPlaying = useApp((s) => s.screen === "playing");
 	const isCoop = useApp((s) => s.game?.kind === "coop");
 	if (!isPlaying) return null;
 	return (
 		<button type="button" className="pause" onClick={pause}>
-			<span>{isCoop ? "Menu" : "Pause"}</span>
-			<KeyCaps
-				text={PAUSE_COMMAND.text}
-				typed={typedOf(typing, PAUSE_COMMAND)}
-				size="tiny"
-			/>
+			{isCoop ? "Menu" : "Pause"}
 			<kbd>Esc</kbd>
 		</button>
 	);
 }
 
-export function Hud({ runtime }: { runtime: GameRuntime }) {
+export function Hud() {
 	const hud = useApp((s) => s.hud);
 	const camera = useApp((s) => s.cameraMode);
 	const code = useApp((s) =>
@@ -58,12 +47,12 @@ export function Hud({ runtime }: { runtime: GameRuntime }) {
 				<div className="stat">
 					<b>{hud.score.toLocaleString()}</b> score
 				</div>
+				<PauseButton />
 				{hud.team.map((mate) => (
 					<TeammateRow key={mate.id} {...mate} />
 				))}
 			</div>
 			<div className="hud-right">
-				<PauseButton runtime={runtime} />
 				<div className="stat">
 					wave <b>{hud.wave}</b>
 				</div>

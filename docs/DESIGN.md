@@ -30,7 +30,7 @@ A 3D browser typing-shooter. You control a low-poly robot by typing: floor words
 - Rules, enforced over **all active words in the world** (not just visible):
   1. No active word is a prefix of another (blocks `cat` / `catastrophe`).
   2. Prefer first letters not already used by words near the player.
-  3. Floor and enemy pools are separate.
+  3. Floor and enemy pools are separate, except that runners take floor-length words.
   4. Co-op: checked per player against that player's floor words + all shared enemy/revive words.
   5. No word starts like `pause` or `sticky`, which are kept for typed commands.
 - A used floor word is replaced with a new word.
@@ -76,7 +76,7 @@ A 3D browser typing-shooter. You control a low-poly robot by typing: floor words
 ### Single player
 
 - Endless waves, escalating enemy tiers and gun-enemy ratio.
-- Wave _n_ has 1 + 2 × _n_ enemies, so wave 1 has 3. A swarm of runners counts as one. They come 4.1 s apart in wave 1, and 0.4 s closer together each wave down to 0.5 s.
+- Wave _n_ has 1 + 2 × _n_ enemies, so wave 1 has 3. A swarm of runners counts as one, and may briefly take the crowd over its limit. Enemies come 4.1 s apart in wave 1, and 0.4 s closer together each wave down to 0.5 s.
 - Each enemy word scores 10 per letter, and a kill adds 50 × the enemy's tier. Both are multiplied by 0.5 + accuracy. Live WPM.
 - Accuracy is the letters of accepted words against typos. Only the browser sees typos, so co-op takes them on trust; every other part of the score is checked by the server.
 - Lose at 0 HP → results screen (WPM, accuracy, wave reached).

@@ -1,5 +1,6 @@
 import type { Tower, Vec } from "@bot-typer/sim";
 import { type Camera, OrthographicCamera, Vector3 } from "three";
+import type { GameRuntime } from "../game/runtime";
 
 export interface Viewpoint {
 	readonly position: Vector3;
@@ -23,6 +24,16 @@ export function isOnScreen({ x, y }: Vec, camera: Camera): boolean {
 	const spot = new Vector3(x, 0, y).project(camera);
 	return Math.abs(spot.x) <= 1 && Math.abs(spot.y) <= 1 && spot.z <= 1;
 }
+
+/** Every player and enemy on screen. */
+export const botsInView = (
+	{ poses, views }: Pick<GameRuntime, "poses" | "views">,
+	camera: Camera,
+): Vec[] =>
+	[...views.players.keys(), ...views.enemies.keys()].flatMap((id) => {
+		const pose = poses.get(id);
+		return pose && isOnScreen(pose, camera) ? [pose] : [];
+	});
 
 /** A little wider than the bot's legs, so a tower has faded by the time it covers them. */
 const BOT_REACH = 0.8;

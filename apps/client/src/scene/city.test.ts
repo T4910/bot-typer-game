@@ -1,14 +1,18 @@
 import {
 	boundedCity,
+	type EnemyView,
 	endlessCity,
+	type PlayerView,
 	type Tower,
 	tileOf,
 	vec,
 } from "@bot-typer/sim";
 import { OrthographicCamera, PerspectiveCamera, Vector3 } from "three";
 import { describe, expect, it } from "vitest";
+import { testRuntime } from "../game/test-runtime";
 import { chunkKey, chunksAround, edgeBarriers } from "./chunks";
 import {
+	botsInView,
 	hidesBot,
 	isOnScreen,
 	type Viewpoint,
@@ -109,7 +113,7 @@ describe("hidesBot", () => {
 	});
 });
 
-describe("isOnScreen", () => {
+describe("bots on screen", () => {
 	const camera = new PerspectiveCamera(60, 1, 0.1, 400);
 	camera.position.set(0, 3.6, 5.5);
 	camera.lookAt(0, 0, -3);
@@ -119,5 +123,32 @@ describe("isOnScreen", () => {
 		expect(isOnScreen(vec(0, 0), camera)).toBe(true);
 		expect(isOnScreen(vec(20, 0), camera)).toBe(false);
 		expect(isOnScreen(vec(0, 20), camera)).toBe(false);
+	});
+
+	it("picks out you, your teammates and enemies, but only those in view", () => {
+		const { views } = testRuntime();
+		const you = views.players.get("you") as PlayerView;
+		const pose = (x: number) => ({ x, y: 0, facing: 0 });
+		const bots = botsInView(
+			{
+				views: {
+					...views,
+					players: new Map([
+						["you", you],
+						["mate", you],
+						["far", you],
+					]),
+					enemies: new Map([["e1", {} as EnemyView]]),
+				},
+				poses: new Map([
+					["you", pose(0)],
+					["mate", pose(1)],
+					["far", pose(20)],
+					["e1", pose(2)],
+				]),
+			},
+			camera,
+		);
+		expect(bots.map((bot) => bot.x)).toEqual([0, 1, 2]);
 	});
 });

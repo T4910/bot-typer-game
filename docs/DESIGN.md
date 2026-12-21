@@ -129,7 +129,7 @@ Tooling: TypeScript strict, Vitest (sim), Biome.
 - Hard-surface **rigid-part rigs** (each part follows one bone, no weight painting).
 - References live in `assets/refs/` (gitignored — third-party files, inspiration only, never shipped).
 - **Robots:** low-poly hard-surface spider bots — faceted dome heads, chunky angular pincer legs, drill arms (`refs/robots/`, incl. `LowPoly_SpiderBot_Rzenn.blend`); boxy bot with a glowing screen face.
-- **Environment:** a stylized low-poly **city at street level**, daylit and slightly cool rather than warm, with short towers "for now". A tower fades to 8% only while your bot or an enemy in view is behind it, and every other tower stays solid; plinths never fade, so blocked cells still show. The pieces are in `models/env/city_kit.glb`.
+- **Environment:** a stylized low-poly **city at street level**, daylit and slightly cool rather than warm, with short towers "for now". A tower fades to 8% only while a bot in view (yours, a teammate or an enemy) is behind it, and every other tower stays solid; plinths never fade, so blocked cells still show. The pieces are in `models/env/city_kit.glb`.
 - Exact palette, player bot design and which robot is which enemy are being iterated in the separate assets thread.
 - Clips:
   - Player: idle, walk, fire (separate aim node), hit, death.

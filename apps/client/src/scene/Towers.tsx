@@ -1,4 +1,4 @@
-import type { Tower, Vec } from "@bot-typer/sim";
+import type { Tower } from "@bot-typer/sim";
 import { useFrame } from "@react-three/fiber";
 import {
 	type RefObject,
@@ -20,7 +20,7 @@ import {
 import { FRAME_ORDER, type GameRuntime, useRuntime } from "../game/runtime";
 import { type Kit, kitPiece, meshesOf, place, useCityKit } from "./kit";
 import { Pieces } from "./Pieces";
-import { hidesBot, isOnScreen, viewpointOf } from "./seeThrough";
+import { botsInView, hidesBot, viewpointOf } from "./seeThrough";
 
 const GHOST_OPACITY = 0.08;
 /** Opacity change per second. */
@@ -31,24 +31,13 @@ const SHADOW_INSET = 1;
 
 const towerKey = ({ center }: Tower) => `${center.x},${center.y}`;
 
-/** You and every enemy in view; towers fade so none of you is hidden. */
-function botsToShow(
-	{ poses, session, views }: GameRuntime,
-	camera: Camera,
-): Vec[] {
-	return [session.playerId, ...views.enemies.keys()].flatMap((id) => {
-		const pose = poses.get(id);
-		return pose && isOnScreen(pose, camera) ? [pose] : [];
-	});
-}
-
 function towersInTheWay(
 	towers: readonly Tower[],
 	runtime: GameRuntime,
 	camera: Camera,
 ): ReadonlySet<string> {
 	camera.updateMatrixWorld();
-	const bots = botsToShow(runtime, camera);
+	const bots = botsInView(runtime, camera);
 	const viewpoint = viewpointOf(camera);
 	const hiding = towers.filter((tower) =>
 		bots.some((bot) => hidesBot(tower, bot, viewpoint)),
@@ -141,7 +130,7 @@ function TowerShadows({ towers }: { towers: readonly Tower[] }) {
 	);
 }
 
-/** Solid towers, except any with you or an enemy behind it. */
+/** Solid towers, except any with a bot in view behind it. */
 export function Towers({ towers }: { towers: readonly Tower[] }) {
 	const runtime = useRuntime();
 	const inTheWay = useRef<ReadonlySet<string>>(new Set());

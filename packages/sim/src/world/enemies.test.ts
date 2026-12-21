@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { CONFIG } from "../config";
+import { CONFIG, type EnemyKind } from "../config";
 import { vec } from "../vec";
 import { poolWords } from "../words";
 import { spawnEnemy } from "./enemies";
@@ -89,14 +89,15 @@ describe("runner enemies", () => {
 		});
 	});
 
-	it("wear out after biting four times, without scoring for anyone", () => {
+	it("wear out after their last bite, without scoring for anyone", () => {
 		const world = quietWorld();
 		const player = addPlayer(world, "p", "P");
 		const runner = spawnEnemy(world, "runner", 1, vec(0.5, 5.5));
-		const { damage, bites } = CONFIG.enemy.runner;
+		runner.bitesLeft = 3;
+		const { damage } = CONFIG.enemy.runner;
 		const events = run(world, 5);
 		const hits = events.filter((e) => e.type === "playerHit");
-		expect(hits).toHaveLength(bites);
+		expect(hits).toHaveLength(3);
 		expect(hits[0]).toMatchObject({ source: "bite", damage });
 		expect(events.at(-1)).toMatchObject({ type: "enemyDied" });
 		expect(events).toContainEqual(
@@ -114,12 +115,44 @@ describe("runner enemies", () => {
 		const world = quietWorld();
 		const player = addPlayer(world, "p", "P");
 		const runner = spawnEnemy(world, "runner", 1, vec(4.8, 5.5));
+		const before = runner.bitesLeft;
 		while (runner.attack.phase !== "windup") step(world, DT);
 		player.pos = vec(9.5, 5.5);
 		run(world, 0.2);
 		expect(player.hp).toBe(CONFIG.player.maxHp);
 		expect(world.enemies.has(runner.id)).toBe(true);
-		expect(runner.bites).toBe(0);
+		expect(runner.bitesLeft).toBe(before);
+	});
+});
+
+describe("how long enemies last", () => {
+	const spawnAndForget = (world: World, kind: EnemyKind) => {
+		const enemy = spawnEnemy(world, kind, 1, vec(5.5, 5.5));
+		world.enemies.delete(enemy.id);
+		return enemy;
+	};
+	const share = <T>(items: readonly T[], value: T) =>
+		items.filter((item) => item === value).length / items.length;
+
+	it("give a runner one to four bites, mostly one", () => {
+		const world = quietWorld();
+		const bites = Array.from(
+			{ length: 2000 },
+			() => spawnAndForget(world, "runner").bitesLeft,
+		);
+		CONFIG.enemy.runner.biteOdds.forEach((odds, i) => {
+			expect(share(bites, i + 1)).toBeCloseTo(odds, 1);
+		});
+	});
+
+	it("let some jammers and titans keep following, and nothing else", () => {
+		const world = quietWorld();
+		const follows = (kind: "jammer" | "titan" | "pincer") =>
+			Array.from({ length: 2000 }, () => spawnAndForget(world, kind).follows);
+		const { share: followers } = CONFIG.enemy.followers;
+		expect(share(follows("jammer"), true)).toBeCloseTo(followers, 1);
+		expect(share(follows("titan"), true)).toBeCloseTo(followers, 1);
+		expect(follows("pincer")).not.toContain(true);
 	});
 });
 

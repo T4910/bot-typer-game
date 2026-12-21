@@ -9,6 +9,7 @@ import {
 	tileOf,
 } from "../map";
 import { distanceField, downhill, uphill } from "../path";
+import type { Rng } from "../rng";
 import { angleTo, dist, type Vec, vec } from "../vec";
 import type { WordPool } from "../words";
 import { enemyRadius, moveTowards, pushAway, resolveWalls } from "./bodies";
@@ -41,6 +42,22 @@ function wordPool(
 	return kind === "runner" ? "floor" : POOL_BY_TIER[tier];
 }
 
+const FOLLOWER_KINDS: readonly EnemyKind[] = CONFIG.enemy.followers.kinds;
+
+const isFollower = (world: World, kind: EnemyKind) =>
+	FOLLOWER_KINDS.includes(kind) &&
+	world.rng.next() < CONFIG.enemy.followers.share;
+
+function rollBites(rng: Rng): number {
+	const odds = CONFIG.enemy.runner.biteOdds;
+	let roll = rng.next();
+	for (const [i, chance] of odds.entries()) {
+		roll -= chance;
+		if (roll < 0) return i + 1;
+	}
+	return odds.length;
+}
+
 interface Origin {
 	readonly projectedBy?: string | null;
 	readonly releasedFrom?: Vec | null;
@@ -68,7 +85,8 @@ export function spawnEnemy(
 		stunnedUntil: 0,
 		attack: { phase: "ready" },
 		gunReadyAt: 0,
-		bites: 0,
+		follows: isFollower(world, kind),
+		bitesLeft: kind === "runner" ? rollBites(world.rng) : 0,
 	};
 	world.enemies.set(enemy.id, enemy);
 	emit(world, {
@@ -261,8 +279,8 @@ function updateRunner(world: World, enemy: Enemy, target: Player, dt: number) {
 	}
 	const bite = chaseAndStrike(world, enemy, config, "bite", target, dt);
 	if (bite !== "hit") return;
-	enemy.bites++;
-	if (enemy.bites >= config.bites) destroyEnemy(world, enemy, null);
+	enemy.bitesLeft--;
+	if (enemy.bitesLeft === 0) destroyEnemy(world, enemy, null);
 }
 
 const gapTo = (enemy: Enemy, target: Player) =>
@@ -273,7 +291,7 @@ function updateJammer(world: World, enemy: Enemy, target: Player, dt: number) {
 		CONFIG.enemy.jammer;
 	const range = dist(enemy.pos, target.pos);
 	const inSight = hasLineOfSight(world.map, enemy.pos, target.pos);
-	if (range > standOff || !inSight) followField(world, enemy, "towards", dt);
+	if (range > standOff || !inSight) approach(world, enemy, target, dt);
 	else enemy.facing = angleTo(enemy.pos, target.pos);
 
 	const canProject =

@@ -1,13 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { CONFIG } from "../config";
 import { tileCenter } from "../map";
-import { angleBetween, angleTo, vec } from "../vec";
+import { angleBetween, angleTo, dist, vec } from "../vec";
 import { spawnEnemy } from "./enemies";
 import type { GameEvent } from "./events";
 import { addPlayer } from "./players";
 import { createWorld, drainEvents } from "./state";
 import { step } from "./step";
-import { arena, DT, player0, run, submit } from "./test-world";
+import { arena, DT, player0, quietWorld, run, submit } from "./test-world";
 import { rollEnemy, startSwarm, swarmSize } from "./waves";
 
 function swarmWorld(
@@ -168,6 +168,7 @@ describe("jammers in a wave", () => {
 			nextSpawnAt: Number.POSITIVE_INFINITY,
 		});
 		const jammer = spawnEnemy(world, "jammer", 1, vec(39.5, 39.5));
+		Object.assign(jammer, { follows: false });
 		spawnEnemy(world, "runner", 1, vec(38.5, 39.5), {
 			projectedBy: jammer.id,
 		});
@@ -179,6 +180,86 @@ describe("jammers in a wave", () => {
 		world.wave.nextSpawnAt = world.time;
 		step(world, DT);
 		expect([...world.enemies.values()].map((e) => e.kind)).toEqual(["jammer"]);
+	});
+});
+
+describe("followers", () => {
+	const staysAt = (distance: number, follows: boolean) => {
+		const rows = Array.from({ length: 12 }, () => ".".repeat(70));
+		const world = quietWorld("single", arena(rows));
+		const player = addPlayer(world, "p", "P");
+		const jammer = spawnEnemy(world, "jammer", 1, vec(68.5, 5.5));
+		Object.assign(jammer, { follows });
+		player.pos = vec(68.5 - distance, 5.5);
+		step(world, DT);
+		return world.enemies.has(jammer.id);
+	};
+
+	it("keep coming long after others go back into the wave", () => {
+		const { recallDistance, followers } = CONFIG.enemy;
+		expect(staysAt(recallDistance + 2, false)).toBe(false);
+		expect(staysAt(recallDistance + 2, true)).toBe(true);
+		expect(staysAt(followers.recallDistance + 2, true)).toBe(false);
+	});
+});
+
+describe("runners near a jammer", () => {
+	it("often come in at the edge of its zone", () => {
+		const open = Array.from({ length: 60 }, () => ".".repeat(60));
+		const slots = Array.from({ length: 15 * 15 }, (_, i) =>
+			vec(2 + (i % 15) * 4, 2 + Math.floor(i / 15) * 4),
+		);
+		const map = { ...arena(open), spawns: [vec(30, 30)], slots };
+		const world = createWorld({ seed: 5, mode: "single", map });
+		addPlayer(world, "p", "P").hp = Number.POSITIVE_INFINITY;
+		Object.assign(world.wave, { number: 5, nextWaveAt: null });
+		const jammer = spawnEnemy(world, "jammer", 1, vec(30.5, 26.5));
+		jammer.stunnedUntil = Number.POSITIVE_INFINITY;
+		const { zone } = CONFIG.enemy.jammer;
+		const { band } = CONFIG.wave.swarm.rim;
+		let atRim = 0;
+		for (let swarm = 0; swarm < 6; swarm++) {
+			startSwarm(world);
+			while (world.wave.runnersDue > 0) {
+				step(world, DT);
+				for (const e of drainEvents(world)) {
+					const away = e.type === "enemySpawned" && dist(e.pos, jammer.pos);
+					if (away && Math.abs(away - zone) <= band) atRim++;
+				}
+			}
+			for (const e of [...world.enemies.values()])
+				if (e.kind === "runner") world.enemies.delete(e.id);
+		}
+		expect(atRim).toBeGreaterThan(3);
+	});
+});
+
+describe("portals", () => {
+	function nearPortal(titanDue: boolean) {
+		const { world } = swarmWorld(7, [vec(20, 14), vec(0, 39)]);
+		Object.assign(world.wave, {
+			runnersDue: 0,
+			remaining: 3,
+			recalled: [{ kind: "pincer", tier: 1 }],
+			titanDue,
+			nextSpawnAt: Number.POSITIVE_INFINITY,
+		});
+		player0(world).pos = vec(20.5, 18.5);
+		const spawned = run(world, 6).filter((e) => e.type === "enemySpawned");
+		return { world, spawned };
+	}
+
+	it("let enemies out early when a player comes close", () => {
+		const { spawned } = nearPortal(false);
+		expect(spawned.length).toBeGreaterThan(0);
+		expect(spawned[0]?.pos).toEqual(tileCenter(vec(20, 14)));
+	});
+
+	it("let a waiting titan out first", () => {
+		const { world, spawned } = nearPortal(true);
+		const first = world.enemies.get(spawned[0]?.enemyId ?? "");
+		expect(first?.kind).toBe("titan");
+		expect(world.wave.titanDue).toBe(false);
 	});
 });
 

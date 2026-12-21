@@ -3,7 +3,14 @@ import { isWalkable, type TileCoord, tileCenter } from "../map";
 import { angleBetween, angleTo, dist, type Vec } from "../vec";
 import { removeEnemy, spawnEnemy } from "./enemies";
 import { groundFor } from "./ground";
-import { alivePlayers, chargesIn, emit, type World } from "./state";
+import {
+	alivePlayers,
+	chargesIn,
+	type Enemy,
+	emit,
+	type WaveState,
+	type World,
+} from "./state";
 
 const { wave: WAVE } = CONFIG;
 
@@ -115,8 +122,26 @@ function angleFrom(
 	);
 }
 
+/** Sometimes, while a jammer is about, a spot on the edge of its zone away from the players. */
+function jammerRim(world: World): Vec | null {
+	const jammer = [...world.enemies.values()].find((e) => e.kind === "jammer");
+	const { share, band, playerGap } = WAVE.swarm.rim;
+	if (!jammer || world.rng.next() >= share) return null;
+	const { zone } = CONFIG.enemy.jammer;
+	const spots = [...world.map.slots, ...world.map.portals]
+		.map(tileCenter)
+		.filter(
+			(at) =>
+				Math.abs(dist(at, jammer.pos) - zone) <= band &&
+				distanceToPlayers(world, at) >= playerGap,
+		);
+	return freeOf(world, spots)[0] ?? null;
+}
+
 /** A swarm closes in from several sides, coming out at a word slot where no portal is on a new side. */
 function swarmEntrance(world: World): Vec | null {
+	const rim = jammerRim(world);
+	if (rim) return rim;
 	const { sides, minAngle } = WAVE.swarm;
 	const used = world.wave.swarmEntrances;
 	const [portal] = freeOf(world, portalsInPlay(world))
@@ -152,11 +177,13 @@ export const hasTitan = (wave: number) =>
 	wave >= WAVE.titan.fromWave &&
 	(wave - WAVE.titan.fromWave) % WAVE.titan.every === 0;
 
+const recallDistance = ({ follows }: Enemy) =>
+	follows ? CONFIG.enemy.followers.recallDistance : CONFIG.enemy.recallDistance;
+
 /** Enemies the players have outrun go back into the wave, to come out of a nearer portal as they were. */
 function recallStrays(world: World) {
 	for (const enemy of world.enemies.values()) {
-		if (distanceToPlayers(world, enemy.pos) <= CONFIG.enemy.recallDistance)
-			continue;
+		if (distanceToPlayers(world, enemy.pos) <= recallDistance(enemy)) continue;
 		removeEnemy(world, enemy);
 		if (enemy.projectedBy !== null) continue;
 		const { kind, tier } = enemy;
@@ -198,6 +225,7 @@ export function updateWaves(world: World) {
 	}
 
 	spawnNext(world);
+	ambush(world);
 	spawnRunner(world);
 }
 
@@ -208,26 +236,61 @@ function realEnemies(world: World): number {
 	return count;
 }
 
-const TITAN = { kind: "titan", tier: 3 } as const;
+type Arrival = WaveState["recalled"][number];
+
+const TITAN: Arrival = { kind: "titan", tier: 3 };
+
+/** Whose turn it is: an enemy that was outrun, the titan in its last place, or a new roll (null). With `titanFirst`, a waiting titan goes ahead of everyone. */
+function nextInLine(wave: WaveState, titanFirst: boolean): Arrival | null {
+	const { recalled, titanDue, remaining } = wave;
+	const titan = recalled.find((e) => e.kind === "titan") ?? (titanDue && TITAN);
+	if (titanFirst && titan) return titan;
+	return recalled[0] ?? (titanDue && remaining === 1 ? TITAN : null);
+}
+
+function hasRoom(world: World) {
+	const { wave, players } = world;
+	const maxAlive = WAVE.maxAliveBase + WAVE.maxAlivePerPlayer * players.size;
+	return wave.remaining > 0 && realEnemies(world) + wave.runnersDue < maxAlive;
+}
 
 function spawnNext(world: World) {
-	const { wave } = world;
-	const maxAlive =
-		WAVE.maxAliveBase + WAVE.maxAlivePerPlayer * world.players.size;
-	const isDue = wave.remaining > 0 && world.time >= wave.nextSpawnAt;
-	if (!isDue || realEnemies(world) + wave.runnersDue >= maxAlive) return;
-	const isTitanPlace = wave.titanDue && wave.remaining === 1;
-	const next = wave.recalled[0] ?? (isTitanPlace ? TITAN : null);
+	if (!hasRoom(world) || world.time < world.wave.nextSpawnAt) return;
+	const next = nextInLine(world.wave, false);
 	const entrance =
 		next?.kind === "titan"
 			? titanEntrance(world)
 			: (freeOf(world, portalsInPlay(world))[0] ?? null);
-	if (!entrance) return;
+	if (entrance) letOut(world, next, entrance);
+}
+
+/** A player who comes close to a portal may draw the next enemy out of it, a waiting titan first. */
+function ambush(world: World) {
+	if (!hasRoom(world)) return;
+	const { reach, chancePerSecond } = WAVE.ambush;
+	const near = world.map.portals
+		.map(tileCenter)
+		.filter((at) => distanceToPlayers(world, at) <= reach);
+	const [portal] = freeOf(world, near);
+	if (!portal || world.rng.next() >= chancePerSecond / CONFIG.tickRate) return;
+	const roomForTitan =
+		isWalkable(
+			groundFor(world.map, "titan").map,
+			portal.x - 0.5,
+			portal.y - 0.5,
+		) && freeOf(world, [portal], WAVE.titan.clearance).length > 0;
+	const next = nextInLine(world.wave, roomForTitan);
+	if (next?.kind !== "titan" || roomForTitan) letOut(world, next, portal);
+}
+
+function letOut(world: World, next: Arrival | null, entrance: Vec) {
+	const { wave } = world;
 	if (next === null) spawnRolled(world, entrance);
 	else {
 		spawnEnemy(world, next.kind, next.tier, entrance);
-		const wasRecalled = wave.recalled.shift() !== undefined;
-		if (!wasRecalled) wave.titanDue = false;
+		const place = wave.recalled.indexOf(next);
+		if (place >= 0) wave.recalled.splice(place, 1);
+		else wave.titanDue = false;
 	}
 	wave.remaining--;
 	wave.nextSpawnAt = world.time + spawnInterval(wave.number);

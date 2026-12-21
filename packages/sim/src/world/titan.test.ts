@@ -130,6 +130,19 @@ describe("titans", () => {
 		expect(player.hp).toBe(CONFIG.player.maxHp - CONFIG.bullet.damage);
 	});
 
+	it("start shooting from well off", () => {
+		const rows = Array.from({ length: 12 }, () => ".".repeat(20));
+		const world = quietWorld("single", arena(rows));
+		const player = addPlayer(world, "p", "P");
+		player.pos = vec(18.5, 5.5);
+		const titan = spawnEnemy(world, "titan", 3, vec(1.5, 5.5));
+		titan.stunnedUntil = Number.POSITIVE_INFINITY;
+		drainEvents(world);
+		titan.stunnedUntil = 0;
+		while (titan.attack.phase !== "aiming") step(world, DT);
+		expect(dist(titan.pos, player.pos)).toBeGreaterThan(TITAN.gun.maxRange - 1);
+	});
+
 	it("keep walking while they shoot", () => {
 		const { world, player, titan } = facingTitan(vec(1.5, 1.5));
 		player.pos = vec(8.5, 8.5);
@@ -242,6 +255,7 @@ describe("titans in a wave", () => {
 
 	it("come back when outrun", () => {
 		const world = lastPlace(3);
+		Object.assign(only(world), { follows: false });
 		only(world).pos = vec(
 			player0(world).pos.x + CONFIG.enemy.recallDistance + 1,
 			player0(world).pos.y,

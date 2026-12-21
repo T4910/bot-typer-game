@@ -30,6 +30,8 @@ export const CONFIG = {
 		stun: 0.25,
 		directChaseRange: 3,
 		recallDistance: 31,
+		/** Some of these keep coming however far the players run, until they are this far away. */
+		followers: { kinds: ["jammer", "titan"], share: 0.4, recallDistance: 60 },
 		chaseWalk: 45,
 		pincer: {
 			words: 3,
@@ -83,7 +85,8 @@ export const CONFIG = {
 			cooldown: 0.4,
 			interruptedCooldown: 0,
 			damage: 5,
-			bites: 4,
+			/** The chance of wearing out after one bite, two, three or four. */
+			biteOdds: [0.6, 0.2, 0.15, 0.05],
 			hitsEveryone: false,
 			playerKnockback: 0,
 		},
@@ -102,7 +105,7 @@ export const CONFIG = {
 			hitsEveryone: true,
 			playerKnockback: 0.6,
 			slamRecovery: 1.0,
-			gun: { minRange: 3, maxRange: 9, aimTime: 1.0, cooldown: 2.5 },
+			gun: { minRange: 3, maxRange: 14, aimTime: 1.0, cooldown: 2.5 },
 			passengers: ["pincer", "pincer", "pincer", "pincer", "gunner"],
 			passengerStun: 1.5,
 			opensAfter: 1.55,
@@ -145,6 +148,8 @@ export const CONFIG = {
 			spawnInterval: 0.6,
 			sides: 3,
 			minAngle: Math.PI / 3,
+			/** While a jammer is about, the share of runners that come in at the edge of its zone instead. */
+			rim: { share: 0.5, band: 2, playerGap: 6 },
 		},
 		titan: { fromWave: 7, every: 3, clearance: 2.2 },
 		jammerShare: { fromWave: 3, perWave: 0.05, max: 0.1 },
@@ -153,6 +158,8 @@ export const CONFIG = {
 		portalClearance: 0.9,
 		portalDistance: { min: 9, max: 30 },
 		portalChoices: 3,
+		/** A player this close to a portal may draw the wave's next enemy out of it. */
+		ambush: { reach: 4, chancePerSecond: 0.5 },
 	},
 
 	score: {

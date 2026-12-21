@@ -69,8 +69,10 @@ export interface Enemy {
 	stunnedUntil: number;
 	attack: EnemyAttack;
 	gunReadyAt: number;
-	/** Bites landed, which wear a runner out. */
-	bites: number;
+	/** Whether it keeps coming when the players run far away, rather than going back into the wave. */
+	readonly follows: boolean;
+	/** Bites a runner has left before it wears out. */
+	bitesLeft: number;
 }
 
 export interface Bullet {

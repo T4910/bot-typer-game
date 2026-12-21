@@ -169,15 +169,19 @@ export function updateWaves(world: World) {
 	spawnRunner(world);
 }
 
+function realEnemies(world: World): number {
+	let count = 0;
+	for (const { projectedBy } of world.enemies.values())
+		if (projectedBy === null) count++;
+	return count;
+}
+
 function spawnNext(world: World) {
 	const { wave } = world;
 	const maxAlive =
 		WAVE.maxAliveBase + WAVE.maxAlivePerPlayer * world.players.size;
 	const isDue = wave.remaining > 0 && world.time >= wave.nextSpawnAt;
-	const real = [...world.enemies.values()].filter(
-		(e) => e.projectedBy === null,
-	);
-	if (!isDue || real.length + wave.runnersDue >= maxAlive) return;
+	if (!isDue || realEnemies(world) + wave.runnersDue >= maxAlive) return;
 	const [portal] = freeOf(world, portalsInPlay(world));
 	if (!portal) return;
 	const { kind, tier } = rollEnemy(world);

@@ -8,6 +8,7 @@ A 3D browser typing-shooter. You control a low-poly robot by typing: floor words
 - Enemy robots walk toward you and damage you on contact. Pincer and gun enemies have **3 words** floating above their heads; each completed word fires a visible shot and removes ⅓ of the health. Words can be typed in any order.
 - From wave 3, tiny fast **runners** come in swarms from several sides. Each has one floor-length word, bites once and dies of it.
 - From wave 5, a **jammer** stops a few tiles away and projects a ring in which nothing clears the typed letters all at once. It also sends hologram runners with misspelt words, which can't hurt you and score nothing.
+- In wave 7 and every third wave after it, a **titan** comes last: 5 long words, a gun from afar and a body slam up close. When it dies it breaks open and lets out four pincers and a gunner.
 - Gun enemies keep their distance and shoot. Bullets cannot be typed — you dodge by moving (typing a floor word) or by putting cover between you and them.
 
 ## Typing & targeting

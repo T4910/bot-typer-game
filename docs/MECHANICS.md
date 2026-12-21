@@ -1,6 +1,6 @@
 # New mechanics — proposal
 
-Built so far: the reserved words, the runner and the jammer (drawn as a stand-in until its model is approved). Numbers are starting points for playtesting. **Open** marks a choice the user has not confirmed.
+Built so far: the reserved words, the runner, the jammer and the titan. Numbers are starting points for playtesting.
 
 ## Names
 
@@ -33,9 +33,13 @@ A **hologram** is a runner drawn as a projection, not a kind of its own.
 
 ## Titan
 
-- 5 long words (tier 3), speed 0.8, 25 damage with a slow 0.8 s windup. From wave 7, one alive at a time, then every third wave.
-- When it dies it releases 4 pincers and 1 gunner around the wreck, all tier 1 and stunned for 1.5 s so you can react.
+- 5 long words (tier 3), speed 0.8. It takes the last place in wave 7 and every third wave after that. Shots don't push it back.
+- **Far from you (4–9 tiles)** it uses only its gun: 1 s of aiming, then a bullet for 15, about every 3.5 s. It keeps walking all the while.
+- **Near you** it only slams its body on the ground: a ring 3 tiles from its middle fills for 0.8 s, then everyone still inside takes 25. Finishing a word interrupts the slam, as with any enemy.
+- It is 3 tiles wide. It steps over cars and planters but needs a gap that wide between buildings, so a narrow alley keeps it out; its gun still reaches in.
+- **Death:** it falls, lies still, and opens 1.55 s after the last word. 4 pincers and 1 gunner jump out around it, all tier 1 and stunned for 1.5 s so you can react.
 - The wave is not cleared until those five are dead. They ignore the limit on enemies alive.
+- If you outrun it, it comes back later from a nearer portal with all its words.
 
 ## Sticky
 
@@ -47,7 +51,7 @@ A special move that gets you out of trouble.
 - **While you type the sentence:** Space is an ordinary key, mistakes need Backspace, and the zone has no effect.
   - Single player: the world stands still, with no time limit.
   - Co-op: only you stop. The others play on, enemies can't hurt you and stop chasing you, and you have 12 s. If time runs out the charge is spent and nothing explodes.
-- A titan destroyed this way still releases its five. **Open.**
+- A titan destroyed this way still releases its five.
 
 ## Typed navigation
 

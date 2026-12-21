@@ -85,18 +85,21 @@ describe.each(SEEDS)("the city with seed %i", (seed) => {
 	});
 });
 
-describe.each([...SEEDS, SPARSE_SEED])("the co-op city with seed %i", (seed) => {
-	it("has a word close enough to revive a teammate from, wherever they fall", () => {
-		const map = boundedCity(seed);
-		const reach = CONFIG.player.reviveRange - TILE_CENTER_TO_CORNER;
-		const stranded = Array.from(map.tiles, (_, i) => tileAt(map, i))
-			.filter((downed) => isWalkable(map, downed.x, downed.y))
-			.filter(
-				(downed) => !map.slots.some((slot) => dist(slot, downed) <= reach),
-			);
-		expect(stranded).toEqual([]);
-	});
-});
+describe.each([...SEEDS, SPARSE_SEED])(
+	"the co-op city with seed %i",
+	(seed) => {
+		it("has a word close enough to revive a teammate from, wherever they fall", () => {
+			const map = boundedCity(seed);
+			const reach = CONFIG.player.reviveRange - TILE_CENTER_TO_CORNER;
+			const stranded = Array.from(map.tiles, (_, i) => tileAt(map, i))
+				.filter((downed) => isWalkable(map, downed.x, downed.y))
+				.filter(
+					(downed) => !map.slots.some((slot) => dist(slot, downed) <= reach),
+				);
+			expect(stranded).toEqual([]);
+		});
+	},
+);
 
 describe("city maps", () => {
 	it("keeps the endless city the same wherever the window is", () => {

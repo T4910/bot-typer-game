@@ -1,0 +1,62 @@
+import { describe, expect, it } from "vitest";
+import { createRng } from "./rng";
+import { pickWord, poolWords, prefixConflict, type WordPool } from "./words";
+
+describe("word pools", () => {
+	it.each<[WordPool, number, number]>([
+		["floor", 3, 5],
+		["tier1", 4, 6],
+		["tier2", 6, 9],
+		["tier3", 9, 16],
+		["revive", 10, 16],
+	])("%s words are %i-%i lowercase letters", (pool, min, max) => {
+		const words = poolWords(pool);
+		expect(words.length).toBeGreaterThan(100);
+		for (const w of words) {
+			expect(w).toMatch(/^[a-z]+$/);
+			expect(w.length).toBeGreaterThanOrEqual(min);
+			expect(w.length).toBeLessThanOrEqual(max);
+		}
+	});
+});
+
+describe("pickWord", () => {
+	it("never picks a word that is a prefix of, or prefixed by, a taken word", () => {
+		const rng = createRng(1);
+		const taken: string[] = [];
+		for (let i = 0; i < 150; i++) {
+			const pool: WordPool = i % 3 === 0 ? "tier2" : "floor";
+			const word = pickWord(rng, pool, { taken });
+			expect(taken.some((t) => prefixConflict(t, word))).toBe(false);
+			taken.push(word);
+		}
+	});
+
+	it("blocks cat / catastrophe style pairs", () => {
+		expect(prefixConflict("cat", "catastrophe")).toBe(true);
+		expect(prefixConflict("catastrophe", "cat")).toBe(true);
+		expect(prefixConflict("car", "cat")).toBe(false);
+	});
+
+	it("prefers first letters not used nearby", () => {
+		const rng = createRng(5);
+		const nearby = ["apple", "bread", "cloud", "dream", "eagle"];
+		const picks = Array.from({ length: 30 }, () =>
+			pickWord(rng, "floor", { taken: nearby, nearby }),
+		);
+		const clashes = picks.filter((w) =>
+			nearby.some((n) => n[0] === w[0]),
+		).length;
+		expect(clashes).toBeLessThan(3);
+	});
+
+	it("is deterministic for a seed", () => {
+		const a = createRng(9);
+		const b = createRng(9);
+		for (let i = 0; i < 10; i++) {
+			expect(pickWord(a, "tier1", { taken: [] })).toBe(
+				pickWord(b, "tier1", { taken: [] }),
+			);
+		}
+	});
+});

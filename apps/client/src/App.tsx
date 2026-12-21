@@ -10,7 +10,9 @@ const GameView = lazy(() =>
 
 async function loadApprovedModels(): Promise<string[]> {
 	try {
-		const response = await fetch(assetUrl("models/approved.json"));
+		const response = await fetch(assetUrl("models/approved.json"), {
+			cache: "no-cache",
+		});
 		if (!response.ok) return [];
 		const body: unknown = await response.json();
 		const approved = (body as { approved?: unknown }).approved;

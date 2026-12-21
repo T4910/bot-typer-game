@@ -42,7 +42,9 @@ export class CoopRoom extends Room<{ client: CoopClient }> {
 				client.send("rejected", { wordId: submission.wordId, reason });
 		},
 		pause: (client: CoopClient) => {
-			if (this.game.pause(client.sessionId)) this.announcePause();
+			if (!this.game.pause(client.sessionId)) return;
+			this.sendUpdates();
+			this.announcePause();
 		},
 		resume: () => {
 			if (this.game.resume()) this.announcePause();

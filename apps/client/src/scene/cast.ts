@@ -1,4 +1,4 @@
-import { CONFIG } from "@bot-typer/sim";
+import { CONFIG, type EnemyView } from "@bot-typer/sim";
 import type { GameRuntime } from "../game/runtime";
 import type { RobotKind, RobotPose } from "./robot";
 
@@ -12,6 +12,11 @@ function shotTarget(runtime: GameRuntime, id: string) {
 	return shot ? { x: shot.to.x, y: shot.to.z } : null;
 }
 
+function damageOf({ kind, words }: EnemyView): number {
+	const { words: atFirst } = CONFIG.enemy[kind];
+	return (atFirst - words.length) / Math.max(1, atFirst - 1);
+}
+
 export function robotPose(runtime: GameRuntime, id: string): RobotPose {
 	const { players, enemies, walking } = runtime.views;
 	const actions = runtime.actions.get(id) ?? {};
@@ -21,11 +26,7 @@ export function robotPose(runtime: GameRuntime, id: string): RobotPose {
 	return {
 		moving: player ? player.moving : walking.has(id),
 		downed: dying || player?.state === "downed",
-		damage: dying
-			? 1
-			: enemy
-				? (CONFIG.enemy.words - enemy.words.length) / (CONFIG.enemy.words - 1)
-				: 0,
+		damage: dying ? 1 : enemy ? damageOf(enemy) : 0,
 		aimAt: enemy?.aimAt ?? shotTarget(runtime, id),
 		clock: runtime.clock,
 		fireAt: actions.fire ?? null,

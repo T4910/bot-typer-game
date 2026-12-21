@@ -26,23 +26,25 @@ export const CONFIG = {
 	},
 
 	enemy: {
-		words: 3,
 		knockback: 0.4,
 		stun: 0.25,
 		directChaseRange: 3,
 		recallDistance: 31,
 		chaseWalk: 45,
 		pincer: {
+			words: 3,
 			radius: 0.42,
 			speed: { 1: 1.4, 2: 1.6, 3: 1.85 },
 			reach: 0.15,
 			hitReach: 0.35,
 			windup: 0.35,
 			cooldown: 0.9,
+			interruptedCooldown: 0,
 			damage: 10,
 			playerKnockback: 0.35,
 		},
 		gunner: {
+			words: 3,
 			radius: 0.4,
 			speed: { 1: 1.2, 2: 1.3, 3: 1.4 },
 			minRange: 3.5,

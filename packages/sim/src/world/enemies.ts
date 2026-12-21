@@ -34,7 +34,7 @@ export function spawnEnemy(
 		tier,
 		pos: vec(pos.x, pos.y),
 		facing: 0,
-		words: pickSharedWords(world, WORD_POOL[tier], CONFIG.enemy.words),
+		words: pickSharedWords(world, WORD_POOL[tier], CONFIG.enemy[kind].words),
 		stunnedUntil: 0,
 		attack: { phase: "ready" },
 	};
@@ -47,28 +47,39 @@ export function spawnEnemy(
 	return enemy;
 }
 
+export function destroyEnemy(world: World, enemy: Enemy, by: Player) {
+	world.enemies.delete(enemy.id);
+	emit(world, {
+		type: "enemyDied",
+		enemyId: enemy.id,
+		kind: enemy.kind,
+		tier: enemy.tier,
+		pos: vec(enemy.pos.x, enemy.pos.y),
+		playerId: by.id,
+	});
+}
+
 /** Removes one word; returns true if that was the enemy's last word. */
 export function hitEnemy(
 	world: World,
 	enemy: Enemy,
 	wordId: string,
-	shooter: Vec,
+	shooter: Player,
 ): boolean {
 	enemy.words = enemy.words.filter((w) => w.id !== wordId);
 	if (enemy.words.length === 0) {
-		world.enemies.delete(enemy.id);
+		destroyEnemy(world, enemy, shooter);
 		return true;
 	}
 	enemy.stunnedUntil = world.time + CONFIG.enemy.stun;
 	if (enemy.attack.phase === "windup" || enemy.attack.phase === "aiming") {
-		const recovery =
-			enemy.kind === "gunner" ? CONFIG.enemy.gunner.interruptedCooldown : 0;
+		const recovery = CONFIG.enemy[enemy.kind].interruptedCooldown;
 		enemy.attack = {
 			phase: "cooldown",
 			until: world.time + CONFIG.enemy.stun + recovery,
 		};
 	}
-	pushAway(enemy.pos, shooter, CONFIG.enemy.knockback);
+	pushAway(enemy.pos, shooter.pos, CONFIG.enemy.knockback);
 	resolveWalls(world, enemy.pos, enemyRadius(enemy.kind));
 	return false;
 }
@@ -101,6 +112,19 @@ function nearestPlayer(world: World, from: Vec): Player | null {
 	return nearest;
 }
 
+type Behaviour = (
+	world: World,
+	enemy: Enemy,
+	target: Player,
+	field: Float64Array,
+	dt: number,
+) => void;
+
+const BEHAVIOURS: Record<EnemyKind, Behaviour> = {
+	pincer: updatePincer,
+	gunner: updateGunner,
+};
+
 export function updateEnemies(world: World, dt: number) {
 	if (alivePlayers(world).length === 0) return;
 	const field = chaseField(world);
@@ -110,8 +134,7 @@ export function updateEnemies(world: World, dt: number) {
 		if (enemy.attack.phase === "cooldown" && world.time >= enemy.attack.until) {
 			enemy.attack = { phase: "ready" };
 		}
-		if (enemy.kind === "pincer") updatePincer(world, enemy, target, field, dt);
-		else updateGunner(world, enemy, target, field, dt);
+		BEHAVIOURS[enemy.kind](world, enemy, target, field, dt);
 	}
 }
 

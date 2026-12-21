@@ -1,4 +1,4 @@
-import { CONFIG } from "../config";
+import { CONFIG, type EnemyKind } from "../config";
 import { isInside, isWalkable, tileAt, tileCenter, tileOf } from "../map";
 import { distanceField } from "../path";
 import type { Vec } from "../vec";
@@ -6,8 +6,7 @@ import { alivePlayers, type World } from "./state";
 
 const ENEMY_PUSH_SHARE = 0.7;
 
-export const enemyRadius = (kind: "pincer" | "gunner") =>
-	CONFIG.enemy[kind].radius;
+export const enemyRadius = (kind: EnemyKind) => CONFIG.enemy[kind].radius;
 
 export function moveTowards(pos: Vec, target: Vec, maxStep: number): number {
 	const dx = target.x - pos.x;

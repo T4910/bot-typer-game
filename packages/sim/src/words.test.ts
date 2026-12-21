@@ -15,6 +15,7 @@ describe("word pools", () => {
 		["tier2", 6, 9],
 		["tier3", 9, 16],
 		["revive", 10, 16],
+		["misspelt", 4, 5],
 	])("%s words are %i-%i lowercase letters", (pool, min, max) => {
 		const words = poolWords(pool);
 		expect(words.length).toBeGreaterThan(100);
@@ -24,6 +25,27 @@ describe("word pools", () => {
 			expect(w.length).toBeLessThanOrEqual(max);
 			expect(RESERVED_WORDS.some((r) => prefixConflict(r, w))).toBe(false);
 		}
+	});
+});
+
+describe("misspelt words", () => {
+	const real = new Set(
+		(["floor", "tier1"] as const).flatMap((pool) => poolWords(pool)),
+	);
+
+	it("are never real words", () => {
+		expect(poolWords("misspelt").filter((w) => real.has(w))).toEqual([]);
+	});
+
+	it("are one swap of neighbouring letters away from a real word", () => {
+		const swapped = (w: string, i: number) =>
+			w.slice(0, i) + w[i + 1] + w[i] + w.slice(i + 2);
+		const strays = poolWords("misspelt").filter(
+			(w) =>
+				![1, 2, 3].some((i) => i < w.length - 1 && real.has(swapped(w, i))),
+		);
+		expect(strays).toEqual([]);
+		expect(poolWords("misspelt")).toContain("wrold");
 	});
 });
 

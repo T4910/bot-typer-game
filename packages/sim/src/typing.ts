@@ -46,7 +46,8 @@ export function emptyTyping(
 export const clearInput = (state: TypingState): TypingState =>
 	emptyTyping(state.stats);
 
-const hasErrors = (state: TypingState) => state.buffer.length > state.accepted;
+export const hasErrors = (state: TypingState) =>
+	state.buffer.length > state.accepted;
 
 const countWrong = (stats: TypingStats): TypingStats => ({
 	...stats,

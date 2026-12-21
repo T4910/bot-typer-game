@@ -38,6 +38,15 @@ describe("handleKey", () => {
 		expect(second.completed?.keystrokes).toEqual({ correct: 3, wrong: 0 });
 	});
 
+	it("clears right and wrong letters at once on Space, ready for any word", () => {
+		const mistyped = typeAll(emptyInput(), "caxxx").input;
+		const cleared = handleKey(mistyped, key(" "), words);
+		expect(cleared.input.typing.buffer).toBe("");
+		expect(cleared.handled).toBe(true);
+		expect(cleared.typingEvents).toEqual([]);
+		expect(typeAll(cleared.input, "dog").completed?.word.id).toBe("b");
+	});
+
 	it("clears typed input on Escape, and pauses when nothing is typed", () => {
 		const typed = typeAll(emptyInput(), "ca").input;
 		const cleared = handleKey(typed, key("Escape"), words);

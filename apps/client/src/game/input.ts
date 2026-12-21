@@ -68,6 +68,8 @@ export function handleKey(
 ): InputResult {
 	const { typing } = input;
 	if (press.key === "Tab") return result(input, { action: "cycleCamera" });
+	if (press.key === " ")
+		return result({ ...input, typing: clearInput(typing) });
 	if (press.key === "Escape") {
 		return typing.buffer === ""
 			? result(input, { action: "pause" })

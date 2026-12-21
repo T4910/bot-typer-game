@@ -1,0 +1,73 @@
+# New mechanics — proposal
+
+Not built yet. Numbers are starting points for playtesting. **Open** marks a choice the user has not confirmed.
+
+## Names
+
+| Kind in code | What it is | Model file |
+|---|---|---|
+| `runner` | Tiny, very fast bot that comes in swarms | `enemy_runner.glb` |
+| `jammer` | Projects the no-reset zone and hologram runners | `enemy_jammer.glb` |
+| `titan` | Very big bot that releases others when it dies | `enemy_titan.glb` |
+| `pincer`, `gunner` | The existing driller and sniper | unchanged |
+
+A **hologram** is a runner drawn as a projection, not a kind of its own.
+
+## Runner
+
+- One word, from the floor pool (3–5 letters). One hit kills it.
+- Speed 2.8 tiles/s. A pincer does 1.4–1.85 and the player 3.2, so you can outrun one but not ignore it.
+- 5 damage, and it dies as it bites.
+- A swarm takes one place in the wave and enters from up to three portals in different directions, 0.6 s apart. 3 runners from wave 3, 4 from wave 6, 5 from wave 9.
+- Why those sizes: the median portal is 22 tiles away, so the first runner arrives after about 8 s. A swarm of 4 takes about 7 s to clear at 40 wpm and 10 s at 25 wpm.
+
+## Jammer
+
+- 3 words, speed 1.0. It stops about 4 tiles from you. From wave 5, one alive at a time.
+- **Zone:** a 5-tile circle on the ground. While you are inside, Space and Ctrl/Alt+Backspace do nothing. Plain Backspace still removes one letter. Leave the circle or kill the jammer to get them back.
+- It has no attack of its own; the zone and the holograms are the threat.
+- **Holograms:** one every 4 s, at most 3 alive. Each has a misspelt word: a real 4–5 letter word with two neighbouring letters swapped (`world` → `wrold`), never a real word itself, and never starting like any other active word.
+- Typing a hologram's word destroys it, for no score. If one reaches you it vanishes and does no damage. All of a jammer's holograms vanish when it dies.
+- The tell is the spelling first, then the look: see-through, with a thin beam of light back to its jammer.
+
+## Titan
+
+- 5 long words (tier 3), speed 0.8, 25 damage with a slow 0.8 s windup. From wave 7, one alive at a time, then every third wave.
+- When it dies it releases 4 pincers and 1 gunner around the wreck, all tier 1 and stunned for 1.5 s so you can react.
+- The wave is not cleared until those five are dead. They ignore the limit on enemies alive.
+
+## Sticky
+
+A special move that gets you out of trouble.
+
+- **Charges:** none in waves 1–3, one per wave in 4–6, two in 7–9, and so on: `floor((wave - 1) / 3)`. They refill each wave and don't carry over.
+- **When:** with a charge left, 40 HP or less, and at least 3 real enemies within 5 tiles. The popup then flickers in at the side like a failing light: "In a sticky situation?" with **sticky** as keys at the bottom. It goes away when any of these stops being true. Only then can the word be typed.
+- **What it does:** you type `sticky`, then a sentence of about 25–35 letters. Finishing it destroys every enemy within 12 tiles of you.
+- **While you type the sentence:** Space is an ordinary key, mistakes need Backspace, and the zone has no effect.
+  - Single player: the world stands still, with no time limit.
+  - Co-op: only you stop. The others play on, enemies can't hurt you and stop chasing you, and you have 12 s. If time runs out the charge is spent and nothing explodes.
+- A titan destroyed this way still releases its five. **Open.**
+
+## Typed navigation
+
+- Every button is also a word you can type; the mouse and Esc keep working.
+- `pause` can be typed in play and `resume` on the pause screen. Text fields (name and room code) keep ordinary typing while focused.
+- Words that work during play, `sticky` and `pause`, are reserved: no word that starts like them is ever picked for a floor tile or an enemy.
+
+## How it fits the code
+
+- `EnemyKind` gains the three kinds, and per-kind behaviour moves out of the `if` in `updateEnemies` into a table.
+- `Enemy` gains `projectedBy: string | null`, which is set only on holograms.
+- Charges and the sentence live on `Player`; the server decides both, so co-op can't be cheated.
+- The jammed Space key lives in the client, because typing does. `Snapshot` already carries the positions it needs.
+- `step` gets a rule for who is standing still, used by the single-player freeze.
+
+## Build order
+
+1. Reserved words, and the enemy behaviour table with no change in play
+2. Runner and its swarms
+3. Jammer: the zone, then holograms
+4. Titan
+5. Sticky in single player, then co-op
+
+Each step is playable by itself and reviewed before the next.

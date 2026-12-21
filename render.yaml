@@ -11,14 +11,14 @@ services:
     envVars:
       - key: NODE_VERSION
         value: 26.15.1
-    # A deploy ends every co-op game, so only server changes trigger one.
+    autoDeployTrigger: checksPass
+    # A deploy ends every co-op game, so only server changes trigger one. The lockfile is left out because client updates change it too.
     buildFilter:
       paths:
         - apps/server/**
         - packages/**
         - package.json
         - pnpm-workspace.yaml
-        - pnpm-lock.yaml
         - render.yaml
 
   - type: web
@@ -29,6 +29,7 @@ services:
       && pnpm install --frozen-lockfile --prod=false --filter "@bot-typer/client..."
       && pnpm --filter @bot-typer/client build
     staticPublishPath: apps/client/dist
+    autoDeployTrigger: checksPass
     envVars:
       - key: NODE_VERSION
         value: 26.15.1

@@ -1,7 +1,8 @@
-import { CONFIG, type EnemyKind, type Tier } from "../config";
+import type { EnemyKind, Tier } from "../config";
 import type { ActiveWord } from "../typing";
-import { dist, type Vec } from "../vec";
+import type { Vec } from "../vec";
 import { accuracy } from "./commands";
+import { inReviveRange } from "./players";
 import type { EnemyAttack, GameMode, World } from "./state";
 
 export interface PlayerView {
@@ -131,9 +132,7 @@ export function typableWords(view: Snapshot, viewerId: string): ActiveWord[] {
 	const me = view.players.find((p) => p.id === viewerId);
 	if (me?.state !== "alive" || view.phase !== "playing") return [];
 	const revives = view.players.flatMap((p) =>
-		p.reviveWord && dist(p, me) <= CONFIG.player.reviveRange
-			? [p.reviveWord]
-			: [],
+		p.reviveWord && inReviveRange(p, me) ? [p.reviveWord] : [],
 	);
 	return [
 		...view.floor.words.map(({ id, text }) => ({ id, text })),

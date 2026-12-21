@@ -5,7 +5,7 @@ export {
 	type WordSubmission,
 } from "./commands";
 export type { DamageSource, GameEvent } from "./events";
-export { addPlayer, removePlayer } from "./players";
+export { addPlayer, inReviveRange, removePlayer } from "./players";
 export {
 	type BulletView,
 	type EnemyView,

@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
+import { CONFIG } from "../config";
 import { isWalkable, Tile, tileAt, tileIndex } from "../map";
 import { distanceField } from "../path";
-import { vec } from "../vec";
+import { dist, vec } from "../vec";
 import { CHUNK, cityChunk } from "./chunk";
 import { boundedCity, endlessCity } from "./map";
 
@@ -79,6 +80,22 @@ describe.each(SEEDS)("the city with seed %i", (seed) => {
 				expect(quadrants.size).toBeGreaterThanOrEqual(2);
 			}
 		}
+	});
+});
+
+describe.each(SEEDS)("the co-op city with seed %i", (seed) => {
+	it("always has another word close enough to revive a teammate from", () => {
+		const map = boundedCity(seed);
+		const stranded = Array.from(map.tiles, (_, i) => tileAt(map, i))
+			.filter((downed) => isWalkable(map, downed.x, downed.y))
+			.filter(
+				(downed) =>
+					!map.slots.some((slot) => {
+						const away = dist(slot, downed);
+						return away > 0 && away <= CONFIG.player.reviveRange;
+					}),
+			);
+		expect(stranded).toEqual([]);
 	});
 });
 

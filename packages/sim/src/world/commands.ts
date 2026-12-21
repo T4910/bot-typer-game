@@ -1,8 +1,8 @@
 import { CONFIG } from "../config";
 import { type TileCoord, tileCenter } from "../map";
-import { dist, vec } from "../vec";
+import { vec } from "../vec";
 import { hitEnemy } from "./enemies";
-import { faceTowards, revivePlayer, routeTo } from "./players";
+import { faceTowards, inReviveRange, revivePlayer, routeTo } from "./players";
 import {
 	type Enemy,
 	emit,
@@ -70,7 +70,7 @@ function resolve(
 		(p) => p.reviveWord !== null && matches(p.reviveWord, submission),
 	);
 	if (!floorWord && !enemy && !downed) return reject("unknown-word");
-	if (downed && dist(downed.pos, player.pos) > CONFIG.player.reviveRange) {
+	if (downed && !inReviveRange(downed.pos, player.pos)) {
 		return reject("out-of-range");
 	}
 	const path = floorWord ? routeTo(world, player, floorWord.slot) : [];

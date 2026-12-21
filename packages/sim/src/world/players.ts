@@ -1,7 +1,7 @@
 import { CONFIG } from "../config";
 import { type TileCoord, tileCenter, tileOf } from "../map";
 import { findPath, neighbours } from "../path";
-import { angleTo, type Vec, vec } from "../vec";
+import { angleTo, dist, type Vec, vec } from "../vec";
 import { moveTowards, pushAway, resolveWalls } from "./bodies";
 import type { DamageSource } from "./events";
 import { emit, type Player, type World } from "./state";
@@ -141,6 +141,9 @@ function downPlayer(world: World, player: Player) {
 	}
 	emit(world, { type: "playerDowned", playerId: player.id });
 }
+
+export const inReviveRange = (downed: Vec, reviver: Vec) =>
+	dist(downed, reviver) <= CONFIG.player.reviveRange;
 
 export function revivePlayer(world: World, player: Player, by: Player) {
 	player.state = "alive";

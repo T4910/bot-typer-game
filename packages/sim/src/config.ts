@@ -21,7 +21,7 @@ export const CONFIG = {
 		regenDelay: 4,
 		regenPerSecond: 5,
 		faceTargetFor: 0.5,
-		reviveRange: 2.5,
+		reviveRange: 5.5,
 		reviveHp: 50,
 	},
 

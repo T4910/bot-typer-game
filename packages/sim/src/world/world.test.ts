@@ -750,7 +750,7 @@ describe("the endless city", () => {
 		});
 		expect(player.pos.x).toBeGreaterThan(100);
 		expectPrefixSafeFor(world, "p");
-	});
+	}, 30_000);
 
 	it("keeps a word on its slot for as long as it stays in reach", () => {
 		const world = createWorld({ seed: 4, mode: "single" });

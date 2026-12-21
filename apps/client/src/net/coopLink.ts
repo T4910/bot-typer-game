@@ -5,9 +5,9 @@ import type { WordCompletion } from "../game/session";
 export interface Channel {
 	readonly code: string;
 	readonly playerId: string;
-	send<T extends keyof ClientMessages>(
+	send<T extends Exclude<keyof ClientMessages, "ready">>(
 		type: T,
-		message?: ClientMessages[T],
+		message: ClientMessages[T],
 	): void;
 }
 

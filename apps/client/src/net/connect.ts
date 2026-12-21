@@ -1,11 +1,11 @@
 import {
 	COOP_ROOM,
-	DEFAULT_PORT,
 	type JoinOptions,
 	type ServerMessages,
 } from "@bot-typer/protocol";
 import { Client } from "@colyseus/sdk";
 import { CoopLink } from "./coopLink";
+import { serverUrl } from "./server";
 
 export type RoomRequest =
 	| { readonly kind: "quick" }
@@ -22,10 +22,6 @@ export interface RoomCallbacks {
 
 /** About 26 seconds of trying; the server keeps the player's place for 30. */
 const RECONNECT_TRIES = 9;
-
-const serverUrl = () =>
-	import.meta.env.VITE_SERVER_URL ??
-	`${location.protocol}//${location.hostname}:${DEFAULT_PORT}`;
 
 function requestRoom(request: RoomRequest, name: string) {
 	const client = new Client(serverUrl());

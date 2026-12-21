@@ -3,8 +3,10 @@ import { useApp } from "../game/store";
 import { connect, type RoomCallbacks } from "./connect";
 import { CoopLink } from "./coopLink";
 import { joinCoop } from "./joinCoop";
+import { wakeServer } from "./server";
 
 vi.mock("./connect", () => ({ connect: vi.fn() }));
+vi.mock("./server", () => ({ wakeServer: vi.fn() }));
 
 const leave = vi.fn();
 const app = () => useApp.getState();
@@ -45,11 +47,32 @@ describe("joinCoop", () => {
 	});
 
 	it("leaves a room that was backed out of before it connected", async () => {
-		const joining = joinCoop({ kind: "quick" }, "Ada");
-		app().quit();
-		await joining;
+		vi.mocked(connect).mockImplementation(async () => {
+			app().quit();
+			return leave;
+		});
+		await joinCoop({ kind: "quick" }, "Ada");
 		expect(leave).toHaveBeenCalledOnce();
 		expect(app().leaveRoom).toBeNull();
+	});
+
+	it("says when the server is waking up", async () => {
+		vi.mocked(wakeServer).mockImplementationOnce(async (onSlow) => {
+			onSlow();
+			expect(app().connecting).toBe(true);
+			expect(app().notice).toContain("Waking");
+		});
+		await join();
+	});
+
+	it("never joins a room if the player left while the server was waking", async () => {
+		vi.mocked(wakeServer).mockImplementationOnce(async (onSlow) => {
+			app().quit();
+			onSlow();
+		});
+		await joinCoop({ kind: "quick" }, "Ada");
+		expect(connect).not.toHaveBeenCalled();
+		expect(app()).toMatchObject({ screen: "menu", notice: null });
 	});
 
 	it.each([

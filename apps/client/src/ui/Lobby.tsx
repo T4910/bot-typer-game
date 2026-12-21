@@ -1,9 +1,10 @@
 import { parseRoomCode } from "@bot-typer/protocol";
-import { type FormEvent, useState } from "react";
+import { type FormEvent, useEffect, useState } from "react";
 import { loadSetting, saveSetting } from "../game/settings";
 import { useApp } from "../game/store";
 import type { RoomRequest } from "../net/connect";
 import { joinCoop } from "../net/joinCoop";
+import { isServerAwake } from "../net/server";
 
 export function Lobby() {
 	const connecting = useApp((s) => s.connecting);
@@ -12,6 +13,9 @@ export function Lobby() {
 	const [name, setName] = useState(() => loadSetting("name") ?? "");
 	const [codeText, setCodeText] = useState("");
 	const code = parseRoomCode(codeText);
+
+	// Asking wakes a sleeping server while the player is still typing their name.
+	useEffect(() => void isServerAwake(), []);
 
 	const join = (request: RoomRequest) => {
 		saveSetting("name", name);
@@ -66,7 +70,7 @@ export function Lobby() {
 					</button>
 				</form>
 				<p className="notice" role="status">
-					{connecting ? "Connecting…" : notice}
+					{notice ?? (connecting ? "Connecting…" : null)}
 				</p>
 				<button type="button" onClick={quit}>
 					Back

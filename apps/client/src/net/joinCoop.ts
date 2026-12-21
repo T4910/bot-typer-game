@@ -1,5 +1,6 @@
 import { useApp } from "../game/store";
 import type { RoomRequest } from "./connect";
+import { wakeServer } from "./server";
 
 /** Colyseus's code for a room that is missing, full or closed. */
 const ROOM_UNAVAILABLE = 522;
@@ -15,6 +16,10 @@ export async function joinCoop(request: RoomRequest, name: string) {
 	const attempt = app.startConnecting();
 	const isCurrent = () => useApp.getState().attempt === attempt;
 	try {
+		await wakeServer(() => {
+			if (isCurrent()) app.showWaking();
+		});
+		if (!isCurrent()) return;
 		const { connect } = await import("./connect");
 		const leave = await connect(request, name, {
 			onNewRun: (link) => {

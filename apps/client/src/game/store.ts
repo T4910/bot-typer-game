@@ -64,6 +64,7 @@ interface AppState {
 	startSingle(): void;
 	openLobby(notice?: string): void;
 	startConnecting(): number;
+	showWaking(): void;
 	enterRoom(leave: () => void): void;
 	startCoop(link: CoopLink): void;
 	setOnline(online: boolean): void;
@@ -121,6 +122,10 @@ export const useApp = create<AppState>()((set, get) => ({
 		set((s) => ({ ...leftRoom(s), connecting: true, notice: null }));
 		return get().attempt;
 	},
+	showWaking: () =>
+		set({
+			notice: "Waking the game server. This can take about a minute.",
+		}),
 	enterRoom: (leaveRoom) => set({ leaveRoom }),
 	startCoop: (link) =>
 		set((s) => ({ ...newRun(s, { kind: "coop", link }), connecting: false })),

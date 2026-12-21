@@ -1,3 +1,4 @@
+import { CONFIG } from "@bot-typer/sim";
 import { useGLTF } from "@react-three/drei";
 import { useFrame } from "@react-three/fiber";
 import { Suspense, useEffect, useMemo, useRef } from "react";
@@ -12,6 +13,9 @@ import { FRAME_ORDER } from "../game/runtime";
 import {
 	chooseClip,
 	DEFAULT_ONE_SHOT,
+	firesInStride,
+	type LayeredShot,
+	layerShot,
 	type PlayingClip,
 	stepClips,
 } from "./clips";
@@ -49,6 +53,7 @@ const PLACEHOLDER_SCALE: Record<RobotKind, number> = {
 	gunner: 1,
 	runner: 0.6,
 	jammer: 1.2,
+	titan: 2.6,
 };
 
 /** The part of a model that light comes out of. */
@@ -56,7 +61,11 @@ const BEAM_NODES: Partial<Record<RobotKind, string>> = {
 	player: "muzzle",
 	gunner: "eye",
 	jammer: "lens",
+	titan: "eye",
 };
+
+/** The passengers that show inside a titan until the real ones jump out. */
+const TITAN_BAYS = CONFIG.enemy.titan.passengers.map((_, i) => `bay${i + 1}`);
 
 export function GlbRobot({
 	kind,
@@ -85,6 +94,11 @@ export function GlbRobot({
 	const hologram = useHologram(model, beamFrom !== null);
 	const lens = useRef<Vector3 | null>(null);
 	const playing = useRef<PlayingClip | null>(null);
+	const shot = useRef<LayeredShot | null>(null);
+	const bays = useMemo(
+		() => TITAN_BAYS.flatMap((name) => model.getObjectByName(name) ?? []),
+		[model],
+	);
 	const lastClock = useRef<number | null>(null);
 	const anchor = useMemo(() => new Vector3(), []);
 	const sight = useMemo(() => new Vector3(), []);
@@ -94,6 +108,7 @@ export function GlbRobot({
 			mixer.stopAllAction();
 			mixer.uncacheRoot(model);
 			playing.current = null;
+			shot.current = null;
 			lastClock.current = null;
 		},
 		[mixer, model],
@@ -111,6 +126,9 @@ export function GlbRobot({
 			current.clock,
 			dt,
 		);
+		if (firesInStride(kind))
+			shot.current = layerShot(mixer, animations, shot.current, current);
+		for (const bay of bays) bay.visible = !current.emptied;
 
 		if (aim?.parent) {
 			if (current.aimAt) {

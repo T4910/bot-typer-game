@@ -8,6 +8,7 @@ import { describe, expect, it } from "vitest";
 import {
 	chooseClip,
 	DEFAULT_ONE_SHOT,
+	layerShot,
 	needsRestart,
 	type PlayingClip,
 	stepClips,
@@ -28,6 +29,8 @@ const pose = (overrides: Partial<RobotPose> = {}): RobotPose => ({
 	fireAt: null,
 	hitAt: null,
 	attackAt: null,
+	openAt: null,
+	emptied: false,
 	vanish: 0,
 	...overrides,
 });
@@ -50,6 +53,19 @@ describe("chooseClip", () => {
 			"walk",
 		);
 		expect(chooseClip("pincer", pose(), lengths).name).toBe("idle");
+	});
+
+	it("lets a dead titan lie before it breaks open", () => {
+		const fallen = pose({ downed: true, openAt: 10.5 });
+		expect(chooseClip("titan", fallen, lengths).name).toBe("death");
+		expect(
+			chooseClip("titan", { ...fallen, clock: 10.6 }, lengths),
+		).toMatchObject({ name: "open", startedAt: 10.5 });
+	});
+
+	it("keeps a titan walking while it fires", () => {
+		const firing = pose({ fireAt: 9.9, moving: true });
+		expect(chooseClip("titan", firing, lengths).name).toBe("walk");
 	});
 
 	it("ends a one-shot when its own clip ends, falling back to a default length", () => {
@@ -114,6 +130,18 @@ describe("needsRestart", () => {
 				chooseClip("player", pose({ downed: true, clock: 12 }), lengths),
 			),
 		).toBe(false);
+	});
+});
+
+describe("layerShot", () => {
+	it("starts a shot once, and drops it when the robot loses its aim", () => {
+		const mixer = new AnimationMixer(new Object3D());
+		const clips = [new AnimationClip("fire", 0.3, [])];
+		const first = layerShot(mixer, clips, null, pose({ fireAt: 9.9 }));
+		expect(first?.action.time).toBeCloseTo(0.1);
+		expect(layerShot(mixer, clips, first, pose({ fireAt: 9.9 }))).toBe(first);
+		expect(layerShot(mixer, clips, first, pose())).toBeNull();
+		expect(first?.action.isRunning()).toBe(false);
 	});
 });
 

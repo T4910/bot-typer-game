@@ -4,6 +4,7 @@
 		"enemy_pincer",
 		"enemy_gun",
 		"enemy_runner",
-		"enemy_jammer"
+		"enemy_jammer",
+		"enemy_titan"
 	]
 }

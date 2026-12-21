@@ -1,5 +1,6 @@
-import type { PlayerView } from "@bot-typer/sim";
+import { CONFIG, type PlayerView } from "@bot-typer/sim";
 import { describe, expect, it } from "vitest";
+import { robotPose } from "../scene/cast";
 import { VANISH_TIME } from "../scene/hologram";
 import {
 	applyEvent,
@@ -84,6 +85,34 @@ describe("applyEvent", () => {
 		settleDying(r);
 		expect(r.dying.size).toBe(0);
 		expect(r.wrecks.map((w) => w.at.toArray())).toEqual([[3, 0, 3]]);
+	});
+
+	it("keeps a titan's shell until after its passengers have jumped out", () => {
+		const r = runtime();
+		applyEvent(r, {
+			type: "enemyDied",
+			enemyId: "t1",
+			kind: "titan",
+			tier: 3,
+			pos: { x: 3, y: 3 },
+			playerId: "you",
+		});
+		r.clock += CONFIG.enemy.titan.opensAfter;
+		settleDying(r);
+		expect(r.dying.has("t1")).toBe(true);
+		expect(robotPose(r, "t1").emptied).toBe(true);
+		applyEvent(r, {
+			type: "enemySpawned",
+			enemyId: "e2",
+			projectedBy: null,
+			releasedFrom: { x: 3, y: 3 },
+			pos: { x: 5, y: 3 },
+		});
+		expect(r.leaps.get("e2")).toEqual({ from: { x: 3, y: 3 }, born: r.clock });
+		r.clock += 2;
+		settleDying(r);
+		expect(r.dying.size).toBe(0);
+		expect(r.wrecks.map((w) => w.kind)).toEqual(["titan"]);
 	});
 
 	it("lets a vanished hologram go without debris", () => {

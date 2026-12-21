@@ -1,9 +1,9 @@
-import type { Vec } from "@bot-typer/sim";
+import { CONFIG, type Vec } from "@bot-typer/sim";
 import { play } from "../audio/sfx";
 import { VANISH_TIME } from "../scene/hologram";
 import { PALETTE } from "../scene/palette";
 import type { Pose } from "./interpolate";
-import { type GameRuntime, markAction, toScene } from "./runtime";
+import { type Dying, type GameRuntime, markAction, toScene } from "./runtime";
 import type { SessionEvent } from "./session";
 
 const SHOT_HEIGHT = 0.8;
@@ -13,15 +13,23 @@ const SHAKE_TIME = 0.25;
 export const DEATH_CLIP_MAX = 0.6;
 const DEATH_REST = 0.15;
 export const DEATH_TIME = DEATH_CLIP_MAX + DEATH_REST;
+/** How long a titan takes to fall before it starts to break open. */
+export const TITAN_FALL = 0.5;
+/** How long its open shell stays before it falls apart. */
+const TITAN_SHELL_REST = 1.5;
+const TITAN_DEATH_TIME = CONFIG.enemy.titan.opensAfter + TITAN_SHELL_REST;
+
+function dyingTime({ kind, projectedBy }: Dying): number {
+	if (projectedBy !== null) return VANISH_TIME;
+	return kind === "titan" ? TITAN_DEATH_TIME : DEATH_TIME;
+}
 
 /** Robots that finished their death animation fall apart into debris. */
 export function settleDying(runtime: GameRuntime) {
 	for (const [id, dying] of runtime.dying) {
-		const isHologram = dying.projectedBy !== null;
-		const lasts = isHologram ? VANISH_TIME : DEATH_TIME;
-		if (runtime.clock - dying.born < lasts) continue;
+		if (runtime.clock - dying.born < dyingTime(dying)) continue;
 		runtime.dying.delete(id);
-		if (isHologram) continue;
+		if (dying.projectedBy !== null) continue;
 		runtime.wrecks.push({
 			id,
 			kind: dying.kind,
@@ -114,9 +122,21 @@ export function applyEvent(
 			});
 			return {};
 		case "enemySpawned":
-			if (event.projectedBy === null)
-				burst(runtime, event.pos, PALETTE.portal, 0.3);
-			else markAction(runtime, event.enemyId, "appear");
+			if (event.projectedBy !== null)
+				markAction(runtime, event.enemyId, "appear");
+			else if (event.releasedFrom !== null)
+				runtime.leaps.set(event.enemyId, {
+					from: event.releasedFrom,
+					born: runtime.clock,
+				});
+			else burst(runtime, event.pos, PALETTE.portal, 0.3);
+			return {};
+		case "titanOpened":
+			burst(runtime, event.pos, PALETTE.enemyGlow, 1);
+			play("open");
+			return {};
+		case "slammed":
+			play("slam");
 			return {};
 		case "strikeStart":
 			markAction(runtime, event.enemyId, "attack");

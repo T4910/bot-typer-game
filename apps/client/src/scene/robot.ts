@@ -8,6 +8,7 @@ export const MODEL_FILES: Record<RobotKind, string> = {
 	gunner: "enemy_gun",
 	runner: "enemy_runner",
 	jammer: "enemy_jammer",
+	titan: "enemy_titan",
 };
 
 export const assetUrl = (path: string) => `${import.meta.env.BASE_URL}${path}`;
@@ -22,6 +23,7 @@ export const REQUIRED_CLIPS: Record<RobotKind, readonly string[]> = {
 	gunner: ["idle", "walk", "fire", "hit", "death"],
 	runner: ["idle", "walk", "attack", "hit", "death"],
 	jammer: ["idle", "walk", "hit", "death"],
+	titan: ["idle", "walk", "attack", "fire", "hit", "death", "open"],
 };
 
 export interface RobotPose {
@@ -35,6 +37,10 @@ export interface RobotPose {
 	readonly fireAt: number | null;
 	readonly hitAt: number | null;
 	readonly attackAt: number | null;
+	/** Game time a dead titan starts to break open; null for every other robot. */
+	readonly openAt: number | null;
+	/** Whether a dead titan has let its passengers out. */
+	readonly emptied: boolean;
 	/** How far a hologram has faded: 0 = whole, 1 = gone. */
 	readonly vanish: number;
 	/** Sim-space point a gunner is sighting or a player is shooting at. */

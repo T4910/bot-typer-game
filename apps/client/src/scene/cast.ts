@@ -1,4 +1,5 @@
 import { CONFIG, type EnemyView } from "@bot-typer/sim";
+import { TITAN_FALL } from "../game/events";
 import type { GameRuntime } from "../game/runtime";
 import { VANISH_TIME } from "./hologram";
 import type { RobotKind, RobotPose } from "./robot";
@@ -47,6 +48,10 @@ export function robotPose(runtime: GameRuntime, id: string): RobotPose {
 		fireAt: actions.fire ?? null,
 		hitAt: actions.hit ?? null,
 		attackAt: actions.attack ?? null,
+		openAt: end?.kind === "titan" ? end.born + TITAN_FALL : null,
+		emptied:
+			end?.kind === "titan" &&
+			runtime.clock - end.born >= CONFIG.enemy.titan.opensAfter,
 	};
 }
 

@@ -6,6 +6,7 @@ import {
 	type PlayerView,
 	type Snapshot,
 	typableWords,
+	type Vec,
 } from "@bot-typer/sim";
 import { createContext, useContext } from "react";
 import { Vector3 } from "three";
@@ -49,6 +50,12 @@ export interface Dying {
 	readonly born: number;
 }
 
+/** A jump out of a broken titan. */
+export interface Leap {
+	readonly from: Vec;
+	readonly born: number;
+}
+
 export interface Actions {
 	fire?: number;
 	hit?: number;
@@ -77,6 +84,8 @@ export interface GameRuntime {
 	readonly wrecks: Wreck[];
 	/** Destroyed enemies still playing their death before they become debris. */
 	readonly dying: Map<string, Dying>;
+	/** Robots still in the air after jumping out of a titan. */
+	readonly leaps: Map<string, Leap>;
 	readonly labels: LabelStore;
 	labelTargets: ReadonlyMap<string, LabelTarget>;
 	readonly labelElements: Map<string, HTMLElement>;
@@ -127,6 +136,7 @@ export function createRuntime(session: GameSession): GameRuntime {
 		bursts: [],
 		wrecks: [],
 		dying: new Map(),
+		leaps: new Map(),
 		labels: createLabelStore(),
 		labelTargets: new Map(),
 		labelElements: new Map(),

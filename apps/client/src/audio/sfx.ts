@@ -7,6 +7,8 @@ export type Sound =
 	| "kill"
 	| "hurt"
 	| "aim"
+	| "slam"
+	| "open"
 	| "fire"
 	| "wave"
 	| "cleared"
@@ -40,6 +42,14 @@ const TONES: Record<Sound, readonly Tone[]> = {
 	hurt: [
 		{ type: "triangle", from: 220, to: 70, duration: 0.25, volume: 0.15 },
 		{ type: "noise", from: 900, to: 200, duration: 0.12, volume: 0.1 },
+	],
+	slam: [
+		{ type: "noise", from: 1200, to: 60, duration: 0.5, volume: 0.25 },
+		{ type: "sine", from: 120, to: 35, duration: 0.5, volume: 0.25 },
+	],
+	open: [
+		{ type: "noise", from: 3500, to: 300, duration: 0.35, volume: 0.15 },
+		{ type: "sawtooth", from: 120, to: 480, duration: 0.3, volume: 0.08 },
 	],
 	aim: [{ type: "sine", from: 600, to: 1200, duration: 0.9, volume: 0.05 }],
 	fire: [

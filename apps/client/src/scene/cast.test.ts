@@ -142,6 +142,7 @@ describe("robotPose", () => {
 			type: "enemySpawned",
 			enemyId: "h1",
 			projectedBy: "e1",
+			releasedFrom: null,
 			pos: { x: 1, y: 1 },
 		});
 		const vanish = () => robotPose(runtime, "h1").vanish;

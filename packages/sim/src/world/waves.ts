@@ -47,14 +47,17 @@ export function swarmSize(wave: number): number {
 const isJammerOut = ({ enemies, wave }: World) =>
 	[...enemies.values(), ...wave.recalled].some((e) => e.kind === "jammer");
 
-interface Ramp {
+interface KeptCount {
 	readonly fromWave: number;
 	readonly first: number;
 	readonly growsEvery: number;
 	readonly max: number;
 }
 
-const countIn = (wave: number, { fromWave, first, growsEvery, max }: Ramp) =>
+const countIn = (
+	wave: number,
+	{ fromWave, first, growsEvery, max }: KeptCount,
+) =>
 	wave < fromWave
 		? 0
 		: Math.min(max, first + Math.floor((wave - fromWave) / growsEvery));
@@ -166,7 +169,7 @@ function jammerRim(world: World): Vec | null {
 	return freeOf(world, spots)[0] ?? null;
 }
 
-/** A swarm closes in from several sides, coming out at a word slot where no portal is on a new side. */
+/** A swarm comes in at the rim of a live jammer, or else closes in from several sides, coming out at a word slot where no portal is on a new side. */
 function swarmEntrance(world: World): Vec | null {
 	const rim = jammerRim(world);
 	if (rim) return rim;
@@ -386,13 +389,18 @@ function nextInLine(world: World, order: LineOrder): Arrival | null {
 
 function nextNew(world: World, order: LineOrder): Arrival | null {
 	const { remaining, recalled, titansDue, jammersDue } = world.wave;
-	const rolled = remaining - recalled.length - titansDue - jammersDue;
+	const rolled = Math.max(
+		0,
+		remaining - recalled.length - titansDue - jammersDue,
+	);
 	const titans = order === "titansWait" ? 0 : titansDue;
 	const jammers = isJammerOut(world) ? 0 : jammersDue;
-	const pick = world.rng.next() * (titans + jammers + Math.max(0, rolled));
+	const total = titans + jammers + rolled;
+	if (total === 0) return null;
+	const pick = world.rng.next() * total;
 	if (pick < titans) return { from: "kept", kind: "titan" };
 	if (pick < titans + jammers) return { from: "kept", kind: "jammer" };
-	return rolled > 0 ? { from: "roll" } : null;
+	return { from: "roll" };
 }
 
 function firstRecalled(

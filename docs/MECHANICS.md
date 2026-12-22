@@ -25,7 +25,7 @@ A **hologram** is a runner drawn as a projection, not a kind of its own.
 
 ## Jammer
 
-- 3 words, speed 1.0. It stops about 4 tiles from you. Each wave from wave 3 keeps places for 2 jammers, one more every other wave, up to 6 (wave 5: 3, wave 7: 4), spread through the wave at random. Usually one alive or on its way back at a time, the next waiting for it; but 30% of the time the first one out lets a second join it, never a third. Each one that comes out brings a swarm of real runners in at the edge of its zone, besides its holograms. 40% of jammers keep following you for as long as they can find a way to you, about 45 tiles on foot. Any other you outrun, or one that loses your trail, comes back as a jammer from a nearer portal.
+- 3 words, speed 1.0. It stops about 4 tiles from you. Each wave from wave 3 keeps places for 2 jammers, one more every other wave, up to 6 (wave 5: 3, wave 7: 4), spread through the wave at random. Usually one alive or on its way back at a time, the next waiting for it; but 30% of the time the first one out brings a second, which comes out next, ahead of other new enemies; never a third. Each one that comes out brings a swarm of real runners in at the edge of its zone, besides its holograms. 40% of jammers keep following you for as long as they can find a way to you, about 45 tiles on foot. Any other you outrun, or one that loses your trail, comes back as a jammer from a nearer portal.
 - **Zone:** a circle on the ground that reaches 15 tiles, which is most of the screen, so killing the jammer is the usual way out. While you are inside, Space and Ctrl/Alt+Backspace do nothing. Plain Backspace still removes one letter. Leaving the circle also gets them back.
 - It has no attack of its own; the zone and the holograms are the threat.
 - **Holograms:** one every 4 s while you are in its sight within 12 tiles, at most 3 alive. They are solid like any robot. They don't count towards the wave or the limit on enemies alive. Each has a misspelt word: a real 4–5 letter word with two neighbouring letters swapped (`world` → `wrold`), never a real word itself, and never starting like any other active word.
@@ -45,7 +45,7 @@ A **hologram** is a runner drawn as a projection, not a kind of its own.
 
 ## Lingering by a portal
 
-- Stay within 4 tiles of a portal for 3 s during a wave and it starts letting out extra enemies, on top of the wave's own: about one every 2 s, a titan a quarter of the time where one fits (from wave 5), otherwise a rolled enemy. The 3 s count starts again after each one. It goes on after the wave's own enemies are all out, and the wave ends only when every enemy, extras included, is dead. Nothing comes between waves, or while the most enemies allowed are out.
+- Stay within 4 tiles of a portal for 3 s during a wave and it starts letting out extra enemies, on top of the wave's own: about one every 2 s, a titan a quarter of the time where one fits (from wave 5), otherwise a rolled enemy. The 3 s count starts again after each one. It goes on after the wave's own enemies are all out, and the wave ends only when every enemy, extras included, is dead. Nothing comes between waves, or while the most enemies allowed are out, counting runners still to come in.
 
 ## Trails
 

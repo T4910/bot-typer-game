@@ -44,6 +44,7 @@ export function addPlayer(world: World, id: string, name: string): Player {
 		letterBudgetAt: world.time,
 		stickyCharges: chargesIn(world.wave.number),
 		sticky: { phase: "idle" },
+		nearPortalSince: null,
 	};
 	world.players.set(id, player);
 	refreshFloorWords(world, player);

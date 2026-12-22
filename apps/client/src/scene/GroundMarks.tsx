@@ -1,4 +1,4 @@
-import type { EnemyKind } from "@bot-typer/sim";
+import { CONFIG, type EnemyKind } from "@bot-typer/sim";
 import { useFrame } from "@react-three/fiber";
 import { useLayoutEffect, useRef } from "react";
 import type { Group, Object3D } from "three";
@@ -12,41 +12,65 @@ interface Mark {
 	dispose(): void;
 }
 
-/** Draws a mark on the ground under the enemy of a kind that never has more than one alive. */
+/** Draws a mark on the ground under each enemy of a kind, for as many as can be alive at once. */
 function GroundMark({
 	kind,
+	count,
 	create,
 	secondsFor,
 }: {
 	kind: EnemyKind;
+	count: number;
 	create: () => Mark;
-	/** What to update the mark with, or null to hide it. */
+	/** What to update a mark with, or null to hide it. */
 	secondsFor: (runtime: GameRuntime, enemyId: string) => number | null;
 }) {
 	const runtime = useRuntime();
-	const place = useRef<Group>(null);
-	const mark = useRef<Mark | null>(null);
+	const places = useRef<(Group | null)[]>([]);
+	const marks = useRef<Mark[]>([]);
 	useLayoutEffect(() => {
-		const made = create();
-		mark.current = made;
-		place.current?.add(made.mesh);
+		const made = Array.from({ length: count }, create);
+		marks.current = made;
+		for (const [i, mark] of made.entries()) places.current[i]?.add(mark.mesh);
 		return () => {
-			mark.current = null;
-			made.dispose();
+			marks.current = [];
+			for (const mark of made) mark.dispose();
 		};
-	}, [create]);
+	}, [create, count]);
 	useFrame(() => {
-		if (!place.current) return;
-		const enemy = runtime.views.snapshot.enemies.find((e) => e.kind === kind);
-		const seconds = enemy ? secondsFor(runtime, enemy.id) : null;
-		place.current.visible = seconds !== null;
-		if (!enemy || seconds === null) return;
-		const { x, y } = runtime.poses.get(enemy.id) ?? enemy;
-		place.current.position.set(x, 0, y);
-		mark.current?.update(seconds);
+		const enemies = runtime.views.snapshot.enemies.filter(
+			(e) => e.kind === kind,
+		);
+		marks.current.forEach((mark, i) => {
+			const place = places.current[i];
+			if (!place) return;
+			const enemy = enemies[i];
+			const seconds = enemy ? secondsFor(runtime, enemy.id) : null;
+			place.visible = seconds !== null;
+			if (!enemy || seconds === null) return;
+			const { x, y } = runtime.poses.get(enemy.id) ?? enemy;
+			place.position.set(x, 0, y);
+			mark.update(seconds);
+		});
 	}, FRAME_ORDER.effects);
-	return <group ref={place} visible={false} />;
+	return (
+		<>
+			{Array.from({ length: count }, (_, i) => (
+				<group
+					// biome-ignore lint/suspicious/noArrayIndexKey: a fixed pool of marks
+					key={i}
+					ref={(group) => {
+						places.current[i] = group;
+					}}
+					visible={false}
+				/>
+			))}
+		</>
+	);
 }
+
+/** Titans can outnumber a wave's kept ones when lingering by a portal draws more. */
+const TITANS_AT_ONCE = CONFIG.wave.titan.max * 2;
 
 const newZone = () => new Zone();
 const newSlam = () => new Slam();
@@ -57,12 +81,22 @@ function sinceAttack({ clock, actions }: GameRuntime, id: string) {
 	return startedAt === undefined ? null : clock - startedAt;
 }
 
-/** The jammer's circle, in which the typed letters can't be cleared all at once, and the ring where a titan's slam will land. */
+/** Each jammer's circle, in which the typed letters can't be cleared all at once, and the ring where a titan's slam will land. */
 export function GroundMarks() {
 	return (
 		<>
-			<GroundMark kind="jammer" create={newZone} secondsFor={gameTime} />
-			<GroundMark kind="titan" create={newSlam} secondsFor={sinceAttack} />
+			<GroundMark
+				kind="jammer"
+				count={CONFIG.wave.jammer.maxOut}
+				create={newZone}
+				secondsFor={gameTime}
+			/>
+			<GroundMark
+				kind="titan"
+				count={TITANS_AT_ONCE}
+				create={newSlam}
+				secondsFor={sinceAttack}
+			/>
 		</>
 	);
 }

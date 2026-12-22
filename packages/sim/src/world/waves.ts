@@ -43,9 +43,17 @@ export function swarmSize(wave: number): number {
 	return Math.min(maxSize, size + Math.max(0, grown));
 }
 
-/** One alive at a time: a jammer out, or one outrun and waiting to come back, holds the rest. */
-const isJammerOut = ({ enemies, wave }: World) =>
-	[...enemies.values(), ...wave.recalled].some((e) => e.kind === "jammer");
+/** Jammers alive or outrun and waiting to come back. */
+const jammersOut = ({ enemies, wave }: World) =>
+	[...enemies.values(), ...wave.recalled].filter((e) => e.kind === "jammer")
+		.length;
+
+/** One jammer at a time, or two when the first one out rolled a partner. */
+function canLetOutJammer(world: World): boolean {
+	const out = jammersOut(world);
+	if (out === 0) return true;
+	return out < WAVE.jammer.maxOut && world.wave.jammerMayPair;
+}
 
 interface KeptCount {
 	readonly fromWave: number;
@@ -348,7 +356,7 @@ export function updateWaves(world: World) {
 	}
 
 	spawnNext(world);
-	ambush(world);
+	punishLingering(world);
 	spawnRunner(world);
 }
 
@@ -371,17 +379,12 @@ const isTitan = (arrival: Arrival) =>
 	(arrival.from === "kept" && arrival.kind === "titan") ||
 	(arrival.from === "recalled" && arrival.enemy.kind === "titan");
 
-/** Who may come out: everyone in line, a waiting titan before anyone, everyone but titans, or only enemies new to the wave. */
-type LineOrder = "titanFirst" | "inLine" | "titansWait" | "newOnly";
+/** Who may come out: everyone in line, everyone but titans, or only enemies new to the wave. */
+type LineOrder = "inLine" | "titansWait" | "newOnly";
 
 /** Recalled enemies come back first; new places then go at random to kept titans and jammers or to rolled enemies, so the kept ones spread through the wave. */
 function nextInLine(world: World, order: LineOrder): Arrival | null {
-	const { recalled, titansDue } = world.wave;
-	const recalledTitan = recalled.find((e) => e.kind === "titan");
-	if (order === "titanFirst" && recalledTitan)
-		return { from: "recalled", enemy: recalledTitan };
-	if (order === "titanFirst" && titansDue > 0)
-		return { from: "kept", kind: "titan" };
+	const { recalled } = world.wave;
 	const first = firstRecalled(recalled, order);
 	if (first) return { from: "recalled", enemy: first };
 	return nextNew(world, order);
@@ -394,7 +397,7 @@ function nextNew(world: World, order: LineOrder): Arrival | null {
 		remaining - recalled.length - titansDue - jammersDue,
 	);
 	const titans = order === "titansWait" ? 0 : titansDue;
-	const jammers = isJammerOut(world) ? 0 : jammersDue;
+	const jammers = canLetOutJammer(world) ? jammersDue : 0;
 	const total = titans + jammers + rolled;
 	if (total === 0) return null;
 	const pick = world.rng.next() * total;
@@ -412,10 +415,14 @@ function firstRecalled(
 	return recalled[0];
 }
 
+const maxAlive = ({ players }: World) =>
+	WAVE.maxAliveBase + WAVE.maxAlivePerPlayer * players.size;
+
 function hasRoomForMore(world: World) {
-	const { wave, players } = world;
-	const maxAlive = WAVE.maxAliveBase + WAVE.maxAlivePerPlayer * players.size;
-	return wave.remaining > 0 && realEnemies(world) + wave.runnersDue < maxAlive;
+	const { wave } = world;
+	return (
+		wave.remaining > 0 && realEnemies(world) + wave.runnersDue < maxAlive(world)
+	);
 }
 
 /** Free entrances for `arrival`, ahead of running players where there are any. A recalled enemy waits for one ahead, and takes the one most in front. */
@@ -457,20 +464,43 @@ function tryLetOut(world: World, order: LineOrder): Arrival | null {
 	return null;
 }
 
-/** A player who comes close to a portal may draw the next enemy out of it, a waiting titan first. */
-function ambush(world: World) {
-	if (!hasRoomForMore(world)) return;
-	const { reach, chancePerSecond } = WAVE.ambush;
-	const near = world.map.portals
-		.map(tileCenter)
-		.filter((at) => distanceToPlayers(world, at) <= reach);
-	const [portal] = freeOf(world, near);
-	if (!portal || world.rng.next() >= chancePerSecond / CONFIG.tickRate) return;
+const isWaveOn = ({ wave }: World) =>
+	wave.number > 0 && wave.nextWaveAt === null;
+
+/** A player who stays beside a portal during a wave draws extra enemies out of it, on top of the wave. */
+function punishLingering(world: World) {
+	const { reach, after, chancePerSecond } = WAVE.linger;
+	for (const player of alivePlayers(world)) {
+		const portal = world.map.portals
+			.map(tileCenter)
+			.find((at) => dist(at, player.pos) <= reach);
+		if (!portal || !isWaveOn(world)) {
+			player.nearPortalSince = null;
+			continue;
+		}
+		player.nearPortalSince ??= world.time;
+		if (world.time - player.nearPortalSince < after) continue;
+		if (world.rng.next() >= chancePerSecond / CONFIG.tickRate) continue;
+		if (realEnemies(world) >= maxAlive(world)) continue;
+		if (letOutExtra(world, portal)) player.nearPortalSince = world.time;
+	}
+}
+
+/** An extra enemy, not one of the wave's: sometimes a titan where one fits, otherwise a rolled one. */
+function letOutExtra(world: World, portal: Vec): boolean {
+	const { titanChance } = WAVE.linger;
 	const titanFits =
+		titansIn(world.wave.number) > 0 &&
 		fitsTitan(world, tileOf(portal)) &&
-		freeOf(world, [portal], WAVE.titan.clearance).length > 0;
-	const next = nextInLine(world, titanFits ? "titanFirst" : "titansWait");
-	if (next) letOut(world, next, portal);
+		isFree(world, portal, WAVE.titan.clearance);
+	if (titanFits && world.rng.next() < titanChance) {
+		spawnEnemy(world, "titan", 3, portal);
+		return true;
+	}
+	if (!isFree(world, portal, WAVE.portalClearance)) return false;
+	const { kind, tier } = rollEnemy(world);
+	spawnEnemy(world, kind, tier, portal);
+	return true;
 }
 
 function letOut(world: World, arrival: Arrival, entrance: Vec) {
@@ -495,6 +525,8 @@ function letOutKept(world: World, kind: "titan" | "jammer", entrance: Vec) {
 		wave.titansDue--;
 		return;
 	}
+	wave.jammerMayPair =
+		jammersOut(world) === 0 && world.rng.next() < WAVE.jammer.pairChance;
 	spawnEnemy(world, "jammer", rollTier(world), entrance);
 	wave.jammersDue--;
 	startSwarm(world);

@@ -49,6 +49,8 @@ export interface Player {
 	letterBudgetAt: number;
 	stickyCharges: number;
 	sticky: Sticky;
+	/** Since when the player has stood beside a portal; null while they keep away. */
+	nearPortalSince: number | null;
 }
 
 export type EnemyAttack =
@@ -110,6 +112,8 @@ export interface WaveState {
 	/** Places in the wave still kept for titans and for jammers. */
 	titansDue: number;
 	jammersDue: number;
+	/** Whether the jammer out may be joined by a second one. */
+	jammerMayPair: boolean;
 	/** Runners still to send after a trail this wave. */
 	trailRunnersLeft: number;
 	nextWaveAt: number | null;
@@ -186,6 +190,7 @@ export function createWorld({ seed, mode, map: custom }: WorldOptions): World {
 			recalled: [],
 			titansDue: 0,
 			jammersDue: 0,
+			jammerMayPair: false,
 			trailRunnersLeft: 0,
 			nextWaveAt: CONFIG.wave.firstWaveDelay,
 		},

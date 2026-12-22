@@ -166,14 +166,22 @@ export const CONFIG = {
 		},
 		/** Jammers and titans each wave: `first` from `fromWave`, one more every `growsEvery` waves, up to `max`. */
 		titan: { fromWave: 5, first: 2, growsEvery: 2, max: 6, clearance: 2.2 },
-		jammer: { fromWave: 3, first: 2, growsEvery: 2, max: 6 },
+		/** Two jammers may be out together when the first one rolls `pairChance`. */
+		jammer: {
+			fromWave: 3,
+			first: 2,
+			growsEvery: 2,
+			max: 6,
+			maxOut: 2,
+			pairChance: 0.3,
+		},
 		tier2: { fromWave: 3, perWave: 0.15, max: 0.6 },
 		tier3: { fromWave: 5, perWave: 0.06, max: 0.3 },
 		portalClearance: 0.9,
 		portalDistance: { min: 9, max: 25 },
 		portalChoices: 3,
-		/** A player this close to a portal may draw the wave's next enemy out of it. */
-		ambush: { reach: 4, chancePerSecond: 0.5 },
+		/** A player who lingers this close to a portal during a wave draws extra enemies out of it, besides the wave's own; titans first where one fits, now and then. */
+		linger: { reach: 4, after: 3, chancePerSecond: 0.5, titanChance: 0.25 },
 	},
 
 	score: {

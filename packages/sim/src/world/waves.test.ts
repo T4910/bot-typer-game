@@ -5,7 +5,7 @@ import { angleBetween, angleTo, dist, vec } from "../vec";
 import { spawnEnemy } from "./enemies";
 import type { GameEvent } from "./events";
 import { addPlayer, faceTowards, routeTo } from "./players";
-import { createWorld, drainEvents, type GameMode } from "./state";
+import { createWorld, drainEvents, type GameMode, type World } from "./state";
 import { step } from "./step";
 import { arena, DT, player0, quietWorld, run, submit } from "./test-world";
 import {
@@ -21,6 +21,7 @@ import {
 function swarmWorld(
 	wave: number,
 	portals = [vec(4, 10), vec(36, 10), vec(20, 36)],
+	seed = 3,
 ) {
 	const map = {
 		...arena(Array.from({ length: 40 }, () => ".".repeat(40))),
@@ -28,7 +29,7 @@ function swarmWorld(
 		slots: [vec(2, 18), vec(20, 2), vec(37, 18), vec(20, 36)],
 		portals,
 	};
-	const world = createWorld({ seed: 3, mode: "single", map });
+	const world = createWorld({ seed, mode: "single", map });
 	addPlayer(world, "p", "P").hp = Number.POSITIVE_INFINITY;
 	Object.assign(world.wave, {
 		number: wave,
@@ -148,35 +149,62 @@ describe("jammers in a wave", () => {
 		expect(waves.map(jammersIn)).toEqual([0, 2, 2, 3, 4, 6, 6]);
 	});
 
-	it("come one alive or on their way back at a time, each with a swarm of real runners", () => {
-		const { world } = swarmWorld(3);
+	function jammerWave(jammersDue: number, seed = 3) {
+		const { world } = swarmWorld(3, undefined, seed);
 		Object.assign(world.wave, {
 			runnersDue: 0,
 			nextRunnerAt: Number.POSITIVE_INFINITY,
-			remaining: 2,
-			jammersDue: 2,
+			remaining: jammersDue,
+			jammersDue,
 		});
 		const letOutNext = () => {
 			world.wave.nextSpawnAt = world.time;
 			step(world, DT);
 			return [...world.enemies.values()].filter((e) => e.kind === "jammer");
 		};
-		const [first] = letOutNext();
+		return { world, letOutNext };
+	}
+
+	it("each bring a swarm of real runners", () => {
+		const { world, letOutNext } = jammerWave(2);
+		expect(letOutNext()).toHaveLength(1);
 		expect(world.wave).toMatchObject({
 			jammersDue: 1,
 			runnersDue: swarmSize(3),
 		});
+	});
+
+	it("come one at a time, or two when the first rolled a partner, never three", () => {
+		const { world, letOutNext } = jammerWave(3);
+		letOutNext();
+		world.wave.jammerMayPair = false;
 		expect(letOutNext()).toHaveLength(1);
-		if (!first) throw new Error("no jammer");
-		world.enemies.delete(first.id);
+		world.wave.jammerMayPair = true;
+		expect(letOutNext()).toHaveLength(2);
+		expect(world.wave.jammerMayPair).toBe(false);
+		world.wave.jammerMayPair = true;
+		expect(letOutNext()).toHaveLength(2);
+		expect(world.wave.jammersDue).toBe(1);
+	});
+
+	it("roll a partner for about a third of first jammers", () => {
+		const pairs = Array.from({ length: 300 }, (_, seed) => {
+			const { world, letOutNext } = jammerWave(1, seed);
+			letOutNext();
+			return world.wave.jammerMayPair;
+		});
+		const share = pairs.filter(Boolean).length / pairs.length;
+		expect(share).toBeCloseTo(CONFIG.wave.jammer.pairChance, 1);
+	});
+
+	it("count one on its way back as out", () => {
+		const { world, letOutNext } = jammerWave(1);
 		world.wave.recalled.push({ kind: "jammer", tier: 1, wordsLeft: 1 });
 		world.wave.remaining++;
+		world.wave.jammerMayPair = false;
+		letOutNext();
+		expect(world.wave).toMatchObject({ recalled: [], jammersDue: 1 });
 		expect(letOutNext()).toHaveLength(1);
-		expect(letOutNext()).toHaveLength(1);
-		expect(world.wave.jammersDue).toBe(1);
-		world.enemies.clear();
-		expect(letOutNext()).toHaveLength(1);
-		expect(world.wave.jammersDue).toBe(0);
 	});
 
 	it("come out with the wave's titans, spread through it", () => {
@@ -552,45 +580,76 @@ describe("outrun enemies", () => {
 });
 
 describe("portals", () => {
-	function nearPortal(titansDue: number) {
-		const { world } = swarmWorld(7, [vec(20, 14), vec(0, 39)]);
+	const { after } = CONFIG.wave.linger;
+
+	/** A wave-7 player standing beside the portal at (20, 14), with the wave's own enemies held back. */
+	function lingering(seed = 3) {
+		const { world } = swarmWorld(7, [vec(20, 14), vec(0, 39)], seed);
 		Object.assign(world.wave, {
 			runnersDue: 0,
 			remaining: 3,
-			recalled: [{ kind: "pincer", tier: 1, wordsLeft: 1 }],
-			titansDue,
 			nextSpawnAt: Number.POSITIVE_INFINITY,
 		});
 		player0(world).pos = vec(20.5, 18.5);
-		const spawned = run(world, 6).filter((e) => e.type === "enemySpawned");
-		return { world, spawned };
+		drainEvents(world);
+		return world;
 	}
 
-	it("let enemies out early when a player comes close", () => {
-		const { spawned } = nearPortal(0);
+	const spawnedIn = (world: World, seconds: number) =>
+		run(world, seconds).flatMap((e) =>
+			e.type === "enemySpawned" && e.projectedBy === null ? [e] : [],
+		);
+
+	it("punish a player who lingers beside one with extra enemies, besides the wave", () => {
+		const world = lingering();
+		expect(spawnedIn(world, after - 0.5)).toEqual([]);
+		const spawned = spawnedIn(world, 8);
 		expect(spawned.length).toBeGreaterThan(0);
 		expect(spawned[0]?.pos).toEqual(tileCenter(vec(20, 14)));
+		expect(world.wave.remaining).toBe(3);
 	});
 
-	it("keep the titan waiting if they have no room for it", () => {
-		const { world } = swarmWorld(7, [vec(20, 14), vec(0, 39)]);
-		world.map = {
-			...world.map,
-			tiles: world.map.tiles.map((tile, i) =>
+	it("leave a player alone between waves", () => {
+		const world = lingering();
+		world.wave.nextWaveAt = world.time + 100;
+		expect(spawnedIn(world, after + 8)).toEqual([]);
+	});
+
+	it("sometimes send a titan where one fits, and never where it doesn't", () => {
+		const kindsFrom = (world: World) =>
+			spawnedIn(world, 30).map((e) => world.enemies.get(e.enemyId)?.kind);
+		const roomy = Array.from({ length: 4 }, (_, seed) =>
+			kindsFrom(lingering(seed)),
+		).flat();
+		expect(roomy).toContain("titan");
+		const tight = lingering();
+		tight.map = {
+			...tight.map,
+			tiles: tight.map.tiles.map((tile, i) =>
 				i === 13 * 40 + 21 ? Tile.Building : tile,
 			),
 		};
-		Object.assign(world.wave, {
-			runnersDue: 0,
-			remaining: 1,
-			titansDue: 1,
-			nextSpawnAt: Number.POSITIVE_INFINITY,
-		});
-		player0(world).pos = vec(20.5, 18.5);
-		expect(run(world, 6)).not.toContainEqual(
-			expect.objectContaining({ type: "enemySpawned" }),
+		expect(kindsFrom(tight)).not.toContain("titan");
+	});
+
+	it("keep the wave on until the extra enemies are dead too", () => {
+		const world = lingering();
+		world.wave.remaining = 0;
+		const last = spawnEnemy(world, "pincer", 1, vec(30.5, 30.5));
+		last.stunnedUntil = Number.POSITIVE_INFINITY;
+		while (world.enemies.size === 1 && world.time < 60) step(world, DT);
+		world.enemies.delete(last.id);
+		const [extra] = world.enemies.values();
+		if (!extra) throw new Error("no extra enemy");
+		extra.stunnedUntil = Number.POSITIVE_INFINITY;
+		player0(world).pos = vec(20.5, 30.5);
+		expect(run(world, DT)).not.toContainEqual(
+			expect.objectContaining({ type: "waveCleared" }),
 		);
-		expect(world.wave).toMatchObject({ remaining: 1, titansDue: 1 });
+		world.enemies.clear();
+		expect(run(world, DT)).toContainEqual(
+			expect.objectContaining({ type: "waveCleared" }),
+		);
 	});
 
 	it("let no more out than the crowd allows", () => {
@@ -641,16 +700,6 @@ describe("portals", () => {
 		expect(world.wave).toMatchObject({
 			remaining: 1,
 			recalled: [{ kind: "titan", tier: 3 }],
-		});
-	});
-
-	it("let a waiting titan out first", () => {
-		const { world, spawned } = nearPortal(1);
-		const first = world.enemies.get(spawned[0]?.enemyId ?? "");
-		expect(first?.kind).toBe("titan");
-		expect(world.wave).toMatchObject({
-			titansDue: 0,
-			remaining: 3 - spawned.length,
 		});
 	});
 });

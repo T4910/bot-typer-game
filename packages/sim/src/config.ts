@@ -180,7 +180,7 @@ export const CONFIG = {
 		portalClearance: 0.9,
 		portalDistance: { min: 9, max: 25 },
 		portalChoices: 3,
-		/** A player who lingers this close to a portal during a wave draws extra enemies out of it, besides the wave's own; titans first where one fits, now and then. */
+		/** A player who lingers this close to a portal during a wave draws extra enemies out of it, besides the wave's own: a titan `titanChance` of the time where one fits. */
 		linger: { reach: 4, after: 3, chancePerSecond: 0.5, titanChance: 0.25 },
 	},
 

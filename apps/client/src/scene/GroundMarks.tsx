@@ -1,3 +1,4 @@
+import { MAX_PLAYERS } from "@bot-typer/protocol";
 import { CONFIG, type EnemyKind } from "@bot-typer/sim";
 import { useFrame } from "@react-three/fiber";
 import { useLayoutEffect, useRef } from "react";
@@ -69,8 +70,9 @@ function GroundMark({
 	);
 }
 
-/** Titans can outnumber a wave's kept ones when lingering by a portal draws more. */
-const TITANS_AT_ONCE = CONFIG.wave.titan.max * 2;
+/** No more titans can be alive than the crowd allows in a full team. */
+const TITANS_AT_ONCE =
+	CONFIG.wave.maxAliveBase + CONFIG.wave.maxAlivePerPlayer * MAX_PLAYERS;
 
 const newZone = () => new Zone();
 const newSlam = () => new Slam();

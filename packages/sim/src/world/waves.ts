@@ -48,6 +48,10 @@ const jammersOut = ({ enemies, wave }: World) =>
 	[...enemies.values(), ...wave.recalled].filter((e) => e.kind === "jammer")
 		.length;
 
+/** A jammer out alone that rolled a partner brings it next. */
+const isPartnerDue = (world: World) =>
+	world.wave.jammerMayPair && jammersOut(world) === 1;
+
 /** One jammer at a time, or two when the first one out rolled a partner. */
 function canLetOutJammer(world: World): boolean {
 	const out = jammersOut(world);
@@ -397,6 +401,8 @@ function nextNew(world: World, order: LineOrder): Arrival | null {
 		remaining - recalled.length - titansDue - jammersDue,
 	);
 	const titans = order === "titansWait" ? 0 : titansDue;
+	if (jammersDue > 0 && isPartnerDue(world))
+		return { from: "kept", kind: "jammer" };
 	const jammers = canLetOutJammer(world) ? jammersDue : 0;
 	const total = titans + jammers + rolled;
 	if (total === 0) return null;
@@ -418,12 +424,11 @@ function firstRecalled(
 const maxAlive = ({ players }: World) =>
 	WAVE.maxAliveBase + WAVE.maxAlivePerPlayer * players.size;
 
-function hasRoomForMore(world: World) {
-	const { wave } = world;
-	return (
-		wave.remaining > 0 && realEnemies(world) + wave.runnersDue < maxAlive(world)
-	);
-}
+const isCrowded = (world: World) =>
+	realEnemies(world) + world.wave.runnersDue >= maxAlive(world);
+
+const hasRoomForMore = (world: World) =>
+	world.wave.remaining > 0 && !isCrowded(world);
 
 /** Free entrances for `arrival`, ahead of running players where there are any. A recalled enemy waits for one ahead, and takes the one most in front. */
 function entrancesFor(world: World, arrival: Arrival): Vec[] {
@@ -469,21 +474,28 @@ const isWaveOn = ({ wave }: World) =>
 
 /** A player who stays beside a portal during a wave draws extra enemies out of it, on top of the wave. */
 function punishLingering(world: World) {
-	const { reach, after, chancePerSecond } = WAVE.linger;
-	for (const player of alivePlayers(world)) {
-		const portal = world.map.portals
-			.map(tileCenter)
-			.find((at) => dist(at, player.pos) <= reach);
+	const { after, chancePerSecond } = WAVE.linger;
+	for (const player of world.players.values()) {
+		const portal =
+			player.state === "alive" ? portalBeside(world, player) : null;
 		if (!portal || !isWaveOn(world)) {
 			player.nearPortalSince = null;
 			continue;
 		}
 		player.nearPortalSince ??= world.time;
 		if (world.time - player.nearPortalSince < after) continue;
+		if (isCrowded(world)) continue;
 		if (world.rng.next() >= chancePerSecond / CONFIG.tickRate) continue;
-		if (realEnemies(world) >= maxAlive(world)) continue;
 		if (letOutExtra(world, portal)) player.nearPortalSince = world.time;
 	}
+}
+
+function portalBeside(world: World, player: Player): Vec | null {
+	const { reach } = WAVE.linger;
+	const portal = world.map.portals.find(
+		(tile) => dist(tileCenter(tile), player.pos) <= reach,
+	);
+	return portal ? tileCenter(portal) : null;
 }
 
 /** An extra enemy, not one of the wave's: sometimes a titan where one fits, otherwise a rolled one. */

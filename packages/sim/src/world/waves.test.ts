@@ -187,6 +187,13 @@ describe("jammers in a wave", () => {
 		expect(world.wave.jammersDue).toBe(1);
 	});
 
+	it("bring a rolled partner next, ahead of other new enemies", () => {
+		const { world, letOutNext } = jammerWave(1);
+		Object.assign(world.wave, { remaining: 10, jammerMayPair: true });
+		spawnEnemy(world, "jammer", 1, vec(30.5, 30.5));
+		expect(letOutNext()).toHaveLength(2);
+	});
+
 	it("roll a partner for about a third of first jammers", () => {
 		const pairs = Array.from({ length: 300 }, (_, seed) => {
 			const { world, letOutNext } = jammerWave(1, seed);
@@ -607,6 +614,22 @@ describe("portals", () => {
 		expect(spawned.length).toBeGreaterThan(0);
 		expect(spawned[0]?.pos).toEqual(tileCenter(vec(20, 14)));
 		expect(world.wave.remaining).toBe(3);
+	});
+
+	it("start the wait again for a teammate who was downed beside one", () => {
+		const world = lingering();
+		const player = player0(world);
+		const teammate = addPlayer(world, "q", "Q");
+		Object.assign(teammate, {
+			pos: vec(30.5, 30.5),
+			hp: Number.POSITIVE_INFINITY,
+		});
+		run(world, after - 1);
+		player.state = "downed";
+		run(world, after);
+		expect(player.nearPortalSince).toBeNull();
+		player.state = "alive";
+		expect(spawnedIn(world, after - 0.5)).toEqual([]);
 	});
 
 	it("leave a player alone between waves", () => {

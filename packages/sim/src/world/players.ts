@@ -171,5 +171,6 @@ export function revivePlayer(world: World, player: Player, by: Player) {
 	player.hp = CONFIG.player.reviveHp;
 	player.reviveWord = null;
 	player.lastHurtAt = world.time;
+	player.nearPortalSince = null;
 	emit(world, { type: "playerRevived", playerId: player.id, by: by.id });
 }

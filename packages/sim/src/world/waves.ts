@@ -294,7 +294,7 @@ function recall(world: World, enemy: Enemy, reason: RecallReason) {
 /** Enemies the players have outrun, or left behind in a crowd, go back into the wave to come out ahead as they were. */
 function recallStrays(world: World) {
 	const { crowd, after } = CONFIG.enemy.trail;
-	const isCrowded = realEnemies(world) + world.wave.recalled.length >= crowd;
+	const isTrailCrowd = realEnemies(world) + world.wave.recalled.length >= crowd;
 	let canMoveAhead: boolean | null = null;
 	let moved = 0;
 	for (const enemy of world.enemies.values()) {
@@ -302,7 +302,7 @@ function recallStrays(world: World) {
 			recall(world, enemy, "outrun");
 			continue;
 		}
-		const isBehind = isCrowded && isLeftBehind(world, enemy);
+		const isBehind = isTrailCrowd && isLeftBehind(world, enemy);
 		enemy.leftBehindSince = isBehind
 			? (enemy.leftBehindSince ?? world.time)
 			: null;

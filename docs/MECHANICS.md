@@ -20,12 +20,12 @@ A **hologram** is a runner drawn as a projection, not a kind of its own.
 - 5 damage a bite. It wears out and dies after one bite 85% of the time, two 10%, three 3% and four 2%, for no score. A bite you slip away from doesn't count.
 - **Explosions:** a runner you shoot always blows up. Every enemy within 1.5 tiles of it except a titan loses a word and flinches away as if shot, and one left with none dies, as yours, and blows up in turn if it is a runner. A runner that wears out blows up 30% of the time, and then also hurts players within 1.5 tiles for 10. Runners destroyed by a sticky move don't blow up.
 - One you outrun comes back alone out of a nearer portal, not as a new swarm, with a fresh roll of bites.
-- A swarm takes one place in the wave and enters 0.6 s apart from at least three sides, as seen by the player nearest to each entrance. Where the portals in reach are all on one side, a runner comes out at a word marker instead. While a jammer is about, half the runners come in at the edge of its zone, from a word marker or portal 6 to 25 tiles from the players. A place is a swarm 15% of the time in wave 3 and 25% from wave 4. 3 runners from wave 3, 4 from wave 6, 5 from wave 9.
+- A swarm takes one place in the wave and enters 0.6 s apart from at least three sides, as seen by the player nearest to each entrance. Where the portals in reach are all on one side, a runner comes out at a word marker instead. While a jammer is about, every real runner comes in at the edge of its zone, from a word marker or portal 6 to 25 tiles from the players, where there is one. A place is a swarm 15% of the time in wave 3 and 25% from wave 4. 3 runners from wave 3, 4 from wave 6, 5 from wave 9.
 - Why those sizes: the median portal is 22 tiles away, so the first runner arrives after about 8 s. A swarm of 4 takes about 7 s to clear at 40 wpm and 10 s at 25 wpm.
 
 ## Jammer
 
-- 3 words, speed 1.0. It stops about 4 tiles from you. From wave 3, one alive at a time. A place is a jammer 8% of the time in wave 3, 16% in wave 4 and 20% from wave 5. 40% of jammers keep following you for as long as they can find a way to you, about 45 tiles on foot. Any other you outrun, or one that loses your trail, comes back as a jammer from a nearer portal.
+- 3 words, speed 1.0. It stops about 4 tiles from you. Each wave from wave 3 keeps places for 2 jammers, one more every other wave, up to 6 (wave 5: 3, wave 7: 4), spread through the wave at random. One alive or on its way back at a time; the next waits for it. Each one that comes out brings a swarm of real runners in at the edge of its zone, besides its holograms. 40% of jammers keep following you for as long as they can find a way to you, about 45 tiles on foot. Any other you outrun, or one that loses your trail, comes back as a jammer from a nearer portal.
 - **Zone:** a circle on the ground that reaches 15 tiles, which is most of the screen, so killing the jammer is the usual way out. While you are inside, Space and Ctrl/Alt+Backspace do nothing. Plain Backspace still removes one letter. Leaving the circle also gets them back.
 - It has no attack of its own; the zone and the holograms are the threat.
 - **Holograms:** one every 4 s while you are in its sight within 12 tiles, at most 3 alive. They are solid like any robot. They don't count towards the wave or the limit on enemies alive. Each has a misspelt word: a real 4–5 letter word with two neighbouring letters swapped (`world` → `wrold`), never a real word itself, and never starting like any other active word.
@@ -34,7 +34,7 @@ A **hologram** is a runner drawn as a projection, not a kind of its own.
 
 ## Titan
 
-- 5 long words (tier 3), speed 0.8. It takes the last place in wave 5 and every other wave after that. Shots don't push it back.
+- 5 long words (tier 3), speed 0.8. Each wave from wave 5 keeps places for 2 titans, one more every other wave, up to 6 (wave 7: 3, wave 9: 4), spread through the wave at random. Shots don't push it back.
 - **Far from you (3–14 tiles)** it uses only its gun: 1 s of aiming, then a bullet for 15, about every 3.5 s. It keeps walking all the while.
 - **Near you** it only slams its body on the ground: a ring 3 tiles from its middle fills for 0.8 s, then everyone still inside takes 25. It needs another second to get up. Finishing a word interrupts the slam, as with any enemy.
 - It is 3 tiles wide. It steps over cars and planters but needs a gap that wide between buildings, so a narrow alley keeps it out; its gun still reaches whoever is 3 tiles or more away.

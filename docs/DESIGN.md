@@ -7,8 +7,8 @@ A 3D browser typing-shooter. You control a low-poly robot by typing: floor words
 - The map is a grid. Floor words sit on a sparse subset of grid intersections. Typing a floor word walks your bot there.
 - Enemy robots walk toward you and damage you on contact. Pincer and gun enemies have **3 words** floating above their heads; each completed word fires a visible shot and removes ⅓ of the health. Words can be typed in any order.
 - From wave 3, tiny fast **runners** come in swarms from several sides. Each has one floor-length word, and wears out after one to four bites, usually one.
-- From wave 3, a **jammer** stops a few tiles away and projects a ring in which nothing clears the typed letters all at once. It also sends hologram runners with misspelt words, which can't hurt you and score nothing.
-- In wave 5 and every other wave after it, a **titan** comes last: 5 long words, a gun from afar and a body slam up close. When it dies it breaks open and lets out four pincers and a gunner.
+- From wave 3, at least 2 **jammers** a wave (more every other wave), one at a time, each bringing a swarm of real runners in at the edge of its ring. A jammer stops a few tiles away and projects a ring in which nothing clears the typed letters all at once. It also sends hologram runners with misspelt words, which can't hurt you and score nothing.
+- From wave 5, at least 2 **titans** a wave, one more every other wave, spread through it: 5 long words, a gun from afar and a body slam up close. When it dies it breaks open and lets out four pincers and a gunner.
 - From wave 4, a hurt and surrounded player can type `sticky`, then a sentence, to destroy every enemy around them. A few charges come with each wave.
 - Gun enemies keep their distance and shoot. Bullets cannot be typed — you dodge by moving (typing a floor word) or by putting cover between you and them.
 

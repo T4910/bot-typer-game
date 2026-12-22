@@ -107,8 +107,9 @@ export interface WaveState {
 		readonly tier: Tier;
 		readonly wordsLeft: number;
 	}[];
-	/** Whether the wave's last place is still kept for its titan. */
-	titanDue: boolean;
+	/** Places in the wave still kept for titans and for jammers. */
+	titansDue: number;
+	jammersDue: number;
 	/** Runners still to send after a trail this wave. */
 	trailRunnersLeft: number;
 	nextWaveAt: number | null;
@@ -183,7 +184,8 @@ export function createWorld({ seed, mode, map: custom }: WorldOptions): World {
 			nextRunnerAt: 0,
 			swarmEntrances: [],
 			recalled: [],
-			titanDue: false,
+			titansDue: 0,
+			jammersDue: 0,
 			trailRunnersLeft: 0,
 			nextWaveAt: CONFIG.wave.firstWaveDelay,
 		},

@@ -43,8 +43,31 @@ export function swarmSize(wave: number): number {
 	return Math.min(maxSize, size + Math.max(0, grown));
 }
 
-const hasJammer = ({ enemies, wave }: World) =>
+/** One alive at a time: a jammer out, or one outrun and waiting to come back, holds the rest. */
+const isJammerOut = ({ enemies, wave }: World) =>
 	[...enemies.values(), ...wave.recalled].some((e) => e.kind === "jammer");
+
+interface Ramp {
+	readonly fromWave: number;
+	readonly first: number;
+	readonly growsEvery: number;
+	readonly max: number;
+}
+
+const countIn = (wave: number, { fromWave, first, growsEvery, max }: Ramp) =>
+	wave < fromWave
+		? 0
+		: Math.min(max, first + Math.floor((wave - fromWave) / growsEvery));
+
+export const titansIn = (wave: number) => countIn(wave, WAVE.titan);
+export const jammersIn = (wave: number) => countIn(wave, WAVE.jammer);
+
+function rollTier(world: World): Tier {
+	const wave = world.wave.number;
+	const roll = world.rng.next();
+	const tier3 = ramp(wave, WAVE.tier3);
+	return roll < tier3 ? 3 : roll < tier3 + ramp(wave, WAVE.tier2) ? 2 : 1;
+}
 
 export function rollEnemy(world: World): { kind: EnemyKind; tier: Tier } {
 	const wave = world.wave.number;
@@ -52,15 +75,8 @@ export function rollEnemy(world: World): { kind: EnemyKind; tier: Tier } {
 	const kindRoll = world.rng.next();
 	if (kindRoll < swarms) return { kind: "runner", tier: 1 };
 	const gunners = swarms + ramp(wave, WAVE.gunnerShare);
-	const jammers =
-		gunners + (hasJammer(world) ? 0 : ramp(wave, WAVE.jammerShare));
-	const kind =
-		kindRoll < gunners ? "gunner" : kindRoll < jammers ? "jammer" : "pincer";
-	const roll = world.rng.next();
-	const tier3 = ramp(wave, WAVE.tier3);
-	const tier: Tier =
-		roll < tier3 ? 3 : roll < tier3 + ramp(wave, WAVE.tier2) ? 2 : 1;
-	return { kind, tier };
+	const kind = kindRoll < gunners ? "gunner" : "pincer";
+	return { kind, tier: rollTier(world) };
 }
 
 const distanceToPlayers = (world: World, at: Vec) =>
@@ -132,11 +148,11 @@ function angleFrom(
 	);
 }
 
-/** Sometimes, while a jammer is about, a spot on the edge of its zone away from the players. */
+/** While a jammer is about, a spot on the edge of its zone away from the players. */
 function jammerRim(world: World): Vec | null {
 	const jammer = [...world.enemies.values()].find((e) => e.kind === "jammer");
-	const { share, band, playerGap } = WAVE.swarm.rim;
-	if (!jammer || world.rng.next() >= share) return null;
+	const { band, playerGap } = WAVE.swarm.rim;
+	if (!jammer) return null;
 	const { zone } = CONFIG.enemy.jammer;
 	const inReach = (at: Vec) => {
 		const away = distanceToPlayers(world, at);
@@ -187,10 +203,6 @@ function titanEntrances(
 	}
 	return [];
 }
-
-export const hasTitan = (wave: number) =>
-	wave >= WAVE.titan.fromWave &&
-	(wave - WAVE.titan.fromWave) % WAVE.titan.every === 0;
 
 /** A player typing a sticky sentence hides from the hunt, but not from those already following. */
 const keepsFollowing = (world: World, enemy: Enemy) =>
@@ -318,8 +330,12 @@ export function updateWaves(world: World) {
 
 	if (wave.nextWaveAt !== null && world.time >= wave.nextWaveAt) {
 		wave.number++;
-		wave.remaining = waveSize(wave.number, players);
-		wave.titanDue = hasTitan(wave.number);
+		wave.titansDue = titansIn(wave.number);
+		wave.jammersDue = jammersIn(wave.number);
+		wave.remaining = Math.max(
+			waveSize(wave.number, players),
+			wave.titansDue + wave.jammersDue + 1,
+		);
 		wave.trailRunnersLeft = CONFIG.enemy.trail.runnersPerWave;
 		wave.nextSpawnAt = world.time;
 		wave.nextWaveAt = null;
@@ -345,28 +361,38 @@ type Recalled = WaveState["recalled"][number];
 /** Whose turn it is to come out of a portal. */
 type Arrival =
 	| { readonly from: "recalled"; readonly enemy: Recalled }
-	| { readonly from: "titanPlace" }
+	| { readonly from: "kept"; readonly kind: "titan" | "jammer" }
 	| { readonly from: "roll" };
 
 const isTitan = (arrival: Arrival) =>
-	arrival.from === "titanPlace" ||
+	(arrival.from === "kept" && arrival.kind === "titan") ||
 	(arrival.from === "recalled" && arrival.enemy.kind === "titan");
 
 /** Who may come out: everyone in line, a waiting titan before anyone, everyone but titans, or only enemies new to the wave. */
 type LineOrder = "titanFirst" | "inLine" | "titansWait" | "newOnly";
 
-/** Recalled enemies come back first, then new ones, then the titan in its last place. */
-function nextInLine(wave: WaveState, order: LineOrder): Arrival | null {
-	const { recalled, titanDue, remaining } = wave;
+/** Recalled enemies come back first; new places then go at random to kept titans and jammers or to rolled enemies, so the kept ones spread through the wave. */
+function nextInLine(world: World, order: LineOrder): Arrival | null {
+	const { recalled, titansDue } = world.wave;
 	const recalledTitan = recalled.find((e) => e.kind === "titan");
 	if (order === "titanFirst" && recalledTitan)
 		return { from: "recalled", enemy: recalledTitan };
-	if (order === "titanFirst" && titanDue) return { from: "titanPlace" };
+	if (order === "titanFirst" && titansDue > 0)
+		return { from: "kept", kind: "titan" };
 	const first = firstRecalled(recalled, order);
 	if (first) return { from: "recalled", enemy: first };
-	const heldBack = recalled.length + (titanDue ? 1 : 0);
-	if (remaining > heldBack) return { from: "roll" };
-	return order !== "titansWait" && titanDue ? { from: "titanPlace" } : null;
+	return nextNew(world, order);
+}
+
+function nextNew(world: World, order: LineOrder): Arrival | null {
+	const { remaining, recalled, titansDue, jammersDue } = world.wave;
+	const rolled = remaining - recalled.length - titansDue - jammersDue;
+	const titans = order === "titansWait" ? 0 : titansDue;
+	const jammers = isJammerOut(world) ? 0 : jammersDue;
+	const pick = world.rng.next() * (titans + jammers + Math.max(0, rolled));
+	if (pick < titans) return { from: "kept", kind: "titan" };
+	if (pick < titans + jammers) return { from: "kept", kind: "jammer" };
+	return rolled > 0 ? { from: "roll" } : null;
 }
 
 function firstRecalled(
@@ -415,7 +441,7 @@ function spawnNext(world: World) {
 
 /** Lets the next in line out; returns it instead if no entrance was free for it. */
 function tryLetOut(world: World, order: LineOrder): Arrival | null {
-	const next = nextInLine(world.wave, order);
+	const next = nextInLine(world, order);
 	if (!next) return null;
 	const [entrance] = entrancesFor(world, next);
 	if (!entrance) return next;
@@ -435,17 +461,15 @@ function ambush(world: World) {
 	const titanFits =
 		fitsTitan(world, tileOf(portal)) &&
 		freeOf(world, [portal], WAVE.titan.clearance).length > 0;
-	const next = nextInLine(world.wave, titanFits ? "titanFirst" : "titansWait");
+	const next = nextInLine(world, titanFits ? "titanFirst" : "titansWait");
 	if (next) letOut(world, next, portal);
 }
 
 function letOut(world: World, arrival: Arrival, entrance: Vec) {
 	const { wave } = world;
 	if (arrival.from === "roll") spawnRolled(world, entrance);
-	else if (arrival.from === "titanPlace") {
-		spawnEnemy(world, "titan", 3, entrance);
-		wave.titanDue = false;
-	} else {
+	else if (arrival.from === "kept") letOutKept(world, arrival.kind, entrance);
+	else {
 		const { kind, tier, wordsLeft } = arrival.enemy;
 		const enemy = spawnEnemy(world, kind, tier, entrance);
 		enemy.words = enemy.words.slice(-wordsLeft);
@@ -453,6 +477,19 @@ function letOut(world: World, arrival: Arrival, entrance: Vec) {
 	}
 	wave.remaining--;
 	wave.nextSpawnAt = world.time + spawnInterval(wave.number);
+}
+
+/** A kept titan, or a jammer that brings a swarm of real runners in at the edge of its zone. */
+function letOutKept(world: World, kind: "titan" | "jammer", entrance: Vec) {
+	const { wave } = world;
+	if (kind === "titan") {
+		spawnEnemy(world, "titan", 3, entrance);
+		wave.titansDue--;
+		return;
+	}
+	spawnEnemy(world, "jammer", rollTier(world), entrance);
+	wave.jammersDue--;
+	startSwarm(world);
 }
 
 function spawnRolled(world: World, entrance: Vec) {

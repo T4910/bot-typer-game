@@ -9,10 +9,12 @@ import { createWorld, drainEvents, type GameMode } from "./state";
 import { step } from "./step";
 import { arena, DT, player0, quietWorld, run, submit } from "./test-world";
 import {
+	jammersIn,
 	rollEnemy,
 	spawnInterval,
 	startSwarm,
 	swarmSize,
+	titansIn,
 	updateWaves,
 } from "./waves";
 
@@ -48,9 +50,7 @@ describe("swarms", () => {
 			return new Set(Array.from({ length: 200 }, () => rollEnemy(world).kind));
 		};
 		expect(kindsIn(2)).toEqual(new Set(["pincer", "gunner"]));
-		expect(kindsIn(3)).toEqual(
-			new Set(["pincer", "gunner", "runner", "jammer"]),
-		);
+		expect(kindsIn(3)).toEqual(new Set(["pincer", "gunner", "runner"]));
 	});
 
 	it("take one place in the wave", () => {
@@ -143,18 +143,61 @@ describe("swarms", () => {
 });
 
 describe("jammers in a wave", () => {
-	it("come from wave 3 on, one alive or on its way back at a time", () => {
-		const { world } = swarmWorld(2);
-		const rolls = () =>
-			Array.from({ length: 300 }, () => rollEnemy(world).kind);
-		expect(rolls()).not.toContain("jammer");
-		world.wave.number = 3;
-		expect(rolls()).toContain("jammer");
-		const jammer = spawnEnemy(world, "jammer", 1, vec(1.5, 1.5));
-		expect(rolls()).not.toContain("jammer");
-		world.enemies.delete(jammer.id);
+	it("come two a wave from wave 3, one more every other wave, up to six", () => {
+		const waves = [2, 3, 4, 5, 7, 11, 20];
+		expect(waves.map(jammersIn)).toEqual([0, 2, 2, 3, 4, 6, 6]);
+	});
+
+	it("come one alive or on their way back at a time, each with a swarm of real runners", () => {
+		const { world } = swarmWorld(3);
+		Object.assign(world.wave, {
+			runnersDue: 0,
+			nextRunnerAt: Number.POSITIVE_INFINITY,
+			remaining: 2,
+			jammersDue: 2,
+		});
+		const letOutNext = () => {
+			world.wave.nextSpawnAt = world.time;
+			step(world, DT);
+			return [...world.enemies.values()].filter((e) => e.kind === "jammer");
+		};
+		const [first] = letOutNext();
+		expect(world.wave).toMatchObject({
+			jammersDue: 1,
+			runnersDue: swarmSize(3),
+		});
+		expect(letOutNext()).toHaveLength(1);
+		if (!first) throw new Error("no jammer");
+		world.enemies.delete(first.id);
 		world.wave.recalled.push({ kind: "jammer", tier: 1, wordsLeft: 1 });
-		expect(rolls()).not.toContain("jammer");
+		world.wave.remaining++;
+		expect(letOutNext()).toHaveLength(1);
+		expect(letOutNext()).toHaveLength(1);
+		expect(world.wave.jammersDue).toBe(1);
+		world.enemies.clear();
+		expect(letOutNext()).toHaveLength(1);
+		expect(world.wave.jammersDue).toBe(0);
+	});
+
+	it("come out with the wave's titans, spread through it", () => {
+		const wave = 7;
+		const { world } = swarmWorld(wave - 1);
+		Object.assign(world.wave, { nextWaveAt: world.time });
+		step(world, DT);
+		const kinds: string[] = [];
+		while (world.wave.remaining > 0 && kinds.length < 100) {
+			world.enemies.clear();
+			Object.assign(world.wave, { runnersDue: 0, nextSpawnAt: world.time });
+			step(world, DT);
+			for (const e of drainEvents(world))
+				if (e.type === "enemySpawned" && e.projectedBy === null)
+					kinds.push(world.enemies.get(e.enemyId)?.kind ?? "");
+		}
+		const count = (kind: string) => kinds.filter((k) => k === kind).length;
+		expect(count("jammer")).toBe(jammersIn(wave));
+		expect(count("titan")).toBe(titansIn(wave));
+		const firstKept = kinds.findIndex((k) => k === "jammer" || k === "titan");
+		expect(firstKept).toBeLessThan(kinds.length / 2);
 	});
 
 	it("leave room for other enemies however many holograms are about", () => {
@@ -262,7 +305,10 @@ describe("a trail of enemies", () => {
 		runAhead();
 		run(world, spawnInterval(wave) + 0.2);
 		expect(world.wave).toMatchObject({ remaining: 0, recalled: [] });
-		expect(world.enemies.size).toBe(crowd + 2);
+		const trailing = [...world.enemies.values()].filter(
+			(e) => e.stunnedUntil === Number.POSITIVE_INFINITY,
+		);
+		expect(trailing).toHaveLength(crowd);
 	});
 
 	it("judge ahead by where the players run, not where a shot turns them", () => {
@@ -448,7 +494,7 @@ describe("followers", () => {
 });
 
 describe("runners near a jammer", () => {
-	it("often come in at the edge of its zone, but never out of reach", () => {
+	it("come in at the edge of its zone, but never out of reach", () => {
 		const open = Array.from({ length: 60 }, () => ".".repeat(60));
 		const slots = Array.from({ length: 15 * 15 }, (_, i) =>
 			vec(2 + (i % 15) * 4, 2 + Math.floor(i / 15) * 4),
@@ -478,8 +524,8 @@ describe("runners near a jammer", () => {
 			for (const e of [...world.enemies.values()])
 				if (e.kind === "runner") world.enemies.delete(e.id);
 		}
-		expect(atRim).toBeGreaterThan(3);
 		expect(spawned).toBe(6 * swarmSize(5));
+		expect(atRim).toBe(spawned);
 	});
 });
 
@@ -506,13 +552,13 @@ describe("outrun enemies", () => {
 });
 
 describe("portals", () => {
-	function nearPortal(titanDue: boolean) {
+	function nearPortal(titansDue: number) {
 		const { world } = swarmWorld(7, [vec(20, 14), vec(0, 39)]);
 		Object.assign(world.wave, {
 			runnersDue: 0,
 			remaining: 3,
 			recalled: [{ kind: "pincer", tier: 1, wordsLeft: 1 }],
-			titanDue,
+			titansDue,
 			nextSpawnAt: Number.POSITIVE_INFINITY,
 		});
 		player0(world).pos = vec(20.5, 18.5);
@@ -521,7 +567,7 @@ describe("portals", () => {
 	}
 
 	it("let enemies out early when a player comes close", () => {
-		const { spawned } = nearPortal(false);
+		const { spawned } = nearPortal(0);
 		expect(spawned.length).toBeGreaterThan(0);
 		expect(spawned[0]?.pos).toEqual(tileCenter(vec(20, 14)));
 	});
@@ -537,14 +583,14 @@ describe("portals", () => {
 		Object.assign(world.wave, {
 			runnersDue: 0,
 			remaining: 1,
-			titanDue: true,
+			titansDue: 1,
 			nextSpawnAt: Number.POSITIVE_INFINITY,
 		});
 		player0(world).pos = vec(20.5, 18.5);
 		expect(run(world, 6)).not.toContainEqual(
 			expect.objectContaining({ type: "enemySpawned" }),
 		);
-		expect(world.wave).toMatchObject({ remaining: 1, titanDue: true });
+		expect(world.wave).toMatchObject({ remaining: 1, titansDue: 1 });
 	});
 
 	it("let no more out than the crowd allows", () => {
@@ -599,11 +645,11 @@ describe("portals", () => {
 	});
 
 	it("let a waiting titan out first", () => {
-		const { world, spawned } = nearPortal(true);
+		const { world, spawned } = nearPortal(1);
 		const first = world.enemies.get(spawned[0]?.enemyId ?? "");
 		expect(first?.kind).toBe("titan");
 		expect(world.wave).toMatchObject({
-			titanDue: false,
+			titansDue: 0,
 			remaining: 3 - spawned.length,
 		});
 	});

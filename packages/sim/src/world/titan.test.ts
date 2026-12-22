@@ -17,7 +17,7 @@ import {
 	run,
 	submit,
 } from "./test-world";
-import { hasTitan } from "./waves";
+import { titansIn } from "./waves";
 
 const TITAN = CONFIG.enemy.titan;
 const only = (world: World) => [...world.enemies.values()][0] as Enemy;
@@ -219,9 +219,9 @@ describe("titans", () => {
 });
 
 describe("titans in a wave", () => {
-	it("come in wave 5 and every other one after", () => {
-		const waves = Array.from({ length: 12 }, (_, i) => i + 1).filter(hasTitan);
-		expect(waves).toEqual([5, 7, 9, 11]);
+	it("come two at a time from wave 5, one more every other wave, up to six", () => {
+		const waves = [4, 5, 6, 7, 9, 11, 13, 20];
+		expect(waves.map(titansIn)).toEqual([0, 2, 2, 3, 4, 5, 6, 6]);
 	});
 
 	function lastPlace(seed: number, mode: "single" | "coop" = "single") {
@@ -230,7 +230,7 @@ describe("titans in a wave", () => {
 		Object.assign(world.wave, {
 			number: 7,
 			remaining: 1,
-			titanDue: true,
+			titansDue: 1,
 			nextWaveAt: null,
 		});
 		step(world, DT);
@@ -241,7 +241,7 @@ describe("titans in a wave", () => {
 		const world = lastPlace(3);
 		const titan = only(world);
 		expect(titan.kind).toBe("titan");
-		expect(world.wave).toMatchObject({ remaining: 0, titanDue: false });
+		expect(world.wave).toMatchObject({ remaining: 0, titansDue: 0 });
 		kill(world, titan);
 		const cleared = () =>
 			run(world, 2 * DT).some((e) => e.type === "waveCleared");

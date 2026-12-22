@@ -161,11 +161,12 @@ export const CONFIG = {
 			spawnInterval: 0.6,
 			sides: 3,
 			minAngle: Math.PI / 3,
-			/** While a jammer is about, the share of runners that come in at the edge of its zone instead. */
-			rim: { share: 0.5, band: 2, playerGap: 6 },
+			/** While a jammer is about, runners come in at the edge of its zone, where there is room. */
+			rim: { band: 2, playerGap: 6 },
 		},
-		titan: { fromWave: 5, every: 2, clearance: 2.2 },
-		jammerShare: { fromWave: 3, perWave: 0.08, max: 0.2 },
+		/** Jammers and titans each wave: `first` from `fromWave`, one more every `growsEvery` waves, up to `max`. */
+		titan: { fromWave: 5, first: 2, growsEvery: 2, max: 6, clearance: 2.2 },
+		jammer: { fromWave: 3, first: 2, growsEvery: 2, max: 6 },
 		tier2: { fromWave: 3, perWave: 0.15, max: 0.6 },
 		tier3: { fromWave: 5, perWave: 0.06, max: 0.3 },
 		portalClearance: 0.9,
